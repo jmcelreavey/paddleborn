@@ -27,3 +27,10 @@ export function dailyStreakStatus(profile: PlayerProfile, utcDate: string): { la
 
   return { label: 'Daily streak: start today', clearedToday: false };
 }
+
+export function dailyLeaderboardStatus(rank: number | null, score: number | null): string {
+  if (rank !== null && score !== null) {
+    return `Today: #${rank} · ${score} score`;
+  }
+  return 'Today: not ranked yet';
+}

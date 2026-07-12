@@ -9,8 +9,8 @@ import {
   upgradePrice,
 } from '../../shared/items';
 import type { PlayerProfile } from '../../shared/types';
-import { dailyStreakStatus } from '../dailyStatus';
-import { apiEquip, apiPurchase, apiStartRun } from '../api';
+import { dailyLeaderboardStatus, dailyStreakStatus } from '../dailyStatus';
+import { apiEquip, apiLeaderboard, apiPurchase, apiStartRun } from '../api';
 import { applyMenuCamera, bookLayout, view, type BookLayout } from '../layout';
 import { addMenuBackdrop } from '../render/menuBackdrop';
 import { addUiText, fitUiTextWidth } from '../render/typography';
@@ -116,7 +116,22 @@ export class HomeScene extends Scene {
       this.busy = false;
       this.transitioning = false;
     });
-    this.render();
+    void this.refreshAndRender();
+  }
+
+  private async refreshAndRender() {
+    if (gameState.boot) {
+      try {
+        const board = await apiLeaderboard();
+        gameState.boot.init.dailyLeaderboard = {
+          rank: board.playerRank,
+          score: board.playerScore,
+        };
+      } catch {
+        // Keep the init snapshot if the refresh fails.
+      }
+    }
+    if (this.sys.isActive()) this.render();
   }
 
   private render() {
@@ -163,8 +178,13 @@ export class HomeScene extends Scene {
       const detailText = addUiText(this, todayX, ruleText.y + ruleText.height + 8, `${ENEMY_ARCHETYPES[act.enemyArchetype].name}\n${CONTRACTS[act.contract].name}`, 'body', { color: UI.muted, lineSpacing: 5, maxWidth: todayW }).setOrigin(0, 0);
       const utcDate = gameState.boot?.init.daily.utcDate ?? '';
       const streak = dailyStreakStatus(profile, utcDate);
-      addUiText(this, todayX, detailText.y + detailText.height + 8, streak.label, 'caption', {
+      const streakText = addUiText(this, todayX, detailText.y + detailText.height + 8, streak.label, 'caption', {
         color: streak.clearedToday ? UI.success : UI.goldSoft,
+        maxWidth: todayW,
+      }).setOrigin(0, 0);
+      const standing = gameState.boot?.init.dailyLeaderboard;
+      addUiText(this, todayX, streakText.y + streakText.height + 6, dailyLeaderboardStatus(standing?.rank ?? null, standing?.score ?? null), 'micro', {
+        color: UI.muted,
         maxWidth: todayW,
       }).setOrigin(0, 0);
     }
@@ -222,8 +242,13 @@ export class HomeScene extends Scene {
       const detailText = addUiText(this, todayX, ruleText.y + ruleText.height + 6, `${ENEMY_ARCHETYPES[act.enemyArchetype].name} / ${CONTRACTS[act.contract].name}`, 'caption', { color: UI.muted, maxWidth: todayW }).setOrigin(0, 0).setDepth(3);
       const utcDate = gameState.boot?.init.daily.utcDate ?? '';
       const streak = dailyStreakStatus(profile, utcDate);
-      addUiText(this, todayX, detailText.y + detailText.height + 6, streak.label, 'micro', {
+      const streakText = addUiText(this, todayX, detailText.y + detailText.height + 6, streak.label, 'micro', {
         color: streak.clearedToday ? UI.success : UI.goldSoft,
+        maxWidth: todayW,
+      }).setOrigin(0, 0).setDepth(3);
+      const standing = gameState.boot?.init.dailyLeaderboard;
+      addUiText(this, todayX, streakText.y + streakText.height + 4, dailyLeaderboardStatus(standing?.rank ?? null, standing?.score ?? null), 'micro', {
+        color: UI.muted,
         maxWidth: todayW,
       }).setOrigin(0, 0).setDepth(3);
     }

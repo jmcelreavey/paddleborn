@@ -95,6 +95,17 @@ async function mutateProfile(userId: string, username: string, mutate: (profile:
   return { error: 'Profile changed; retry' };
 }
 
+async function playerLeaderboardStanding(username: string, utcDate: string) {
+  const key = leaderboardKey(utcDate);
+  const playerRow = await redis.zRank(key, username);
+  if (playerRow === undefined || playerRow === null) {
+    return { rank: null, score: null };
+  }
+  const playerScore = (await redis.zScore(key, username)) ?? null;
+  const playerRank = await redis.zCard(key) - playerRow;
+  return { rank: playerRank, score: playerScore };
+}
+
 api.get('/init', async (c) => {
   const auth = await requireUser(c);
   if ('error' in auth) return auth.error;
@@ -104,11 +115,13 @@ api.get('/init', async (c) => {
   if (!(await redis.get(profileKey(userId)))) {
     await redis.set(profileKey(userId), serializeProfile(profile));
   }
+  const dailyLeaderboard = await playerLeaderboardStanding(username, utcDate);
   return c.json<InitResponse>({
     type: 'init',
     profile,
     daily: buildDailyExpedition(utcDate),
     utcDate,
+    dailyLeaderboard,
   });
 });
 

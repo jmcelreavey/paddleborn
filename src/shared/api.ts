@@ -19,6 +19,10 @@ export type InitResponse = {
   profile: PlayerProfile;
   daily: DailyExpedition;
   utcDate: string;
+  dailyLeaderboard: {
+    rank: number | null;
+    score: number | null;
+  };
 };
 
 export type ProfileResponse = {

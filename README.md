@@ -1,30 +1,50 @@
-## Devvit Phaser Starter
+# Paddleborn
 
-A starter to build web applications on Reddit's developer platform
+Paddleborn is a roguelite Pong game that runs inside Reddit posts. Rally against the House, draft perks between rounds, kit out your loadout in the Armory, and chase the daily expedition before the Ledger closes.
 
-- [Devvit](https://developers.reddit.com/): A way to build and deploy immersive games on Reddit
-- [Vite](https://vite.dev/): For compiling the webView
-- [Phaser](https://phaser.io/): 2D game engine
-- [Hono](https://hono.dev/): For backend logic
-- [TypeScript](https://www.typescriptlang.org/): For type safety
+Moderators install it on a subreddit and spin up playable posts. Players tap **Play Paddleborn** in the feed to jump in.
 
-## Getting Started
+## What players do
 
-> Make sure you have Node 22 downloaded on your machine before running!
+- **Play runs**: Drag the paddle (touch on mobile, pointer on desktop), survive rounds, and pick perks to grow stronger.
+- **Daily expedition**: One shared challenge per UTC day with unique rules, enemies, and contracts. Finish it for bonus coins and streak credit.
+- **Armory**: Spend coins on paddles, orbs, courts, familiars, and runes. Equipped gear changes how runs look and play.
+- **Relic Vault**: Track achievements earned across runs.
+- **Hall of Rallies**: See today’s leaderboard and your rank.
 
-1. Run `npm create devvit@latest --template=phaser`
-2. Go through the installation wizard. You will need to create a Reddit account and connect it to Reddit developers
-3. Copy the command on the success page into your terminal
+Progress (coins, inventory, achievements, streaks) is saved to your Reddit account for that subreddit installation.
 
-## Commands
+## For moderators
 
-- `npm run dev`: Starts a development server where you can develop your application live on Reddit.
-- `npm run build`: Builds your client and server projects
-- `npm run deploy`: Uploads a new version of your app
-- `npm run launch`: Publishes your app for review
-- `npm run login`: Logs your CLI into Reddit
-- `npm run type-check`: Type checks, lints, and prettifies your app
+1. Install Paddleborn on your subreddit from the Reddit Developer Platform.
+2. On first install, the app can create an initial playable post automatically.
+3. To add more posts later, open the subreddit menu (⋯) and choose **Create a new post**.
+4. Share the post in your community. Players open it inline and tap **Play Paddleborn** to expand into the full game.
+
+Paddleborn is designed as a dedicated game for one community (for example, `r/paddleborn`), not as a general moderation utility.
+
+## Permissions
+
+Paddleborn requests only what it needs to operate:
+
+- **Redis**: Stores player profiles, run sessions, daily leaderboards, and achievement progress per subreddit.
+- **Reddit API**: Reads the signed-in username and lets moderators create custom posts from the subreddit menu.
+
+The app does not use external HTTP calls, payments, push notifications, or media uploads.
+
+## Development
+
+Requires Node.js 22+.
+
+```bash
+npm install
+npm run dev        # playtest on your dev subreddit (paddleborn_dev)
+npm run build      # build client + server bundles
+npm run deploy     # type-check, lint, and upload a new version
+npm run launch     # deploy and submit for Reddit review
+```
 
 ## Credits
 
-Thanks to the Phaser team for [providing a great template](https://github.com/phaserjs/template-vite-ts)!
+- Game built with [Devvit Web](https://developers.reddit.com/), [Phaser](https://phaser.io/), and [Hono](https://hono.dev/).
+- Particle effects use assets from [Kenney Particle Pack](https://kenney.nl/assets/particle-pack) (CC0).

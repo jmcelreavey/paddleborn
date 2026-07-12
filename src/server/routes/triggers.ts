@@ -7,13 +7,13 @@ export const triggers = new Hono();
 
 triggers.post('/on-app-install', async (c) => {
   try {
-    const post = await createPost();
-    const input = await c.req.json<OnAppInstallRequest>();
+    await createPost();
+    await c.req.json<OnAppInstallRequest>();
 
     return c.json<TriggerResponse>(
       {
         status: 'success',
-        message: `Post created in subreddit ${context.subredditName} with id ${post.id} (trigger: ${input.type})`,
+        message: `Paddleborn post created in r/${context.subredditName}.`,
       },
       200
     );

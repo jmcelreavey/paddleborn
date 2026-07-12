@@ -45,6 +45,18 @@ export function bookLayout(v: Viewport): BookLayout {
   };
 }
 
+export type FamiliarPerchLayout = {
+  playerX: number;
+  playerY: number;
+  enemyX: number;
+  enemyY: number;
+};
+
+/** Bench familiars in the upper sidelines on every layout — clear of paddles and controls. */
+export function familiarPerchLayout(_v: Viewport): FamiliarPerchLayout {
+  return { playerX: 108, playerY: 118, enemyX: 692, enemyY: 118 };
+}
+
 export function runControlBand(v: Viewport) {
   const top = GAME_HEIGHT;
   const height = Math.max(0, v.height - GAME_HEIGHT);

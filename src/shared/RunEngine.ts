@@ -63,12 +63,16 @@ type Creature = {
   life: number;
 };
 
+export type CritterEffectTone = 'buff' | 'debuff' | 'neutral';
+
 export type CritterCollection = {
   actor: object;
   kind: 'powerup' | 'creature';
   type: PowerUpType | CreatureType;
   hostile: boolean;
   owner: Combatant;
+  label: string;
+  tone: CritterEffectTone;
 };
 
 const POWERUP_TYPES: PowerUpType[] = ['grow', 'multiball', 'slowmo', 'shield', 'heart'];
@@ -80,6 +84,7 @@ export interface RunSnapshot {
   round: number;
   points: number;
   pointsNeeded: number;
+  rivalPoints: number;
   coins: number;
   rallyHeat: number;
   rallyHeatBand: number;
@@ -129,6 +134,7 @@ export class RunEngine {
   private maxHp: number;
   private points = 0;
   private pointsNeeded = 3;
+  private rivalPoints = 0;
   private coins = 0;
   private rallyHeat = 0;
   private heatBonusCoins = 0;
@@ -235,6 +241,7 @@ export class RunEngine {
       round: this.totalRoundsWon + 1,
       points: this.points,
       pointsNeeded: this.pointsNeeded,
+      rivalPoints: this.rivalPoints,
       coins: this.coins,
       rallyHeat: this.rallyHeat,
       rallyHeatBand: this.rallyHeatBand(),
@@ -638,6 +645,7 @@ export class RunEngine {
   }
 
   private scoreAgainstPlayer(reset = true) {
+    this.rivalPoints += 1;
     this.rallyHeat = 0;
     if (this.hasShield) {
       this.hasShield = false;
@@ -704,6 +712,7 @@ export class RunEngine {
     this.waitingDraft = false;
     this.roundWon = false;
     this.points = 0;
+    this.rivalPoints = 0;
     this.roundDamageTaken = false;
     if (this.pendingNextAct) {
       this.pendingNextAct = false;

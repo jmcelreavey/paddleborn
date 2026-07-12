@@ -8,11 +8,12 @@ import {
   UPGRADES,
   upgradePrice,
 } from '../../shared/items';
-import type { PlayerProfile } from '../../shared/types';
+import type { DailyActCard, PlayerProfile } from '../../shared/types';
 import { dailyLeaderboardStatus, dailyStreakStatus } from '../dailyStatus';
 import { apiEquip, apiLeaderboard, apiPurchase, apiStartRun } from '../api';
 import { applyMenuCamera, bookLayout, view, type BookLayout } from '../layout';
 import { addMenuBackdrop } from '../render/menuBackdrop';
+import { addMenuHeaderRule, addPaddlebornLogo, addPlayerStatus, centerLogoOnX } from '../render/brand';
 import { addUiText, fitUiTextWidth } from '../render/typography';
 import {
   addCodexSurface,
@@ -154,11 +155,15 @@ export class HomeScene extends Scene {
   }
 
   private renderMenu(profile: PlayerProfile) {
-    addUiText(this, 62, 58, 'Paddleborn', 'title', { color: UI.cream }).setOrigin(0, 0.5);
-    addUiText(this, 650, 58, profile.username, 'caption', { color: UI.muted }).setOrigin(1, 0.5);
-    this.add.image(690, 58, 'game-atlas', 'ui.coin').setDisplaySize(22, 22).setDepth(2);
-    addUiText(this, 716, 58, String(profile.coins), 'heading', { color: UI.goldSoft }).setOrigin(0, 0.5);
-    addUiText(this, 64, 104, 'Choose your path', 'heading', { color: UI.cream }).setOrigin(0, 0.5);
+    const headerY = 56;
+    const statusY = 66;
+    const infoX = 582;
+    const infoW = 296;
+    const infoRight = infoX + infoW / 2;
+    addPaddlebornLogo(this, 48, headerY, { showTagline: true });
+    addPlayerStatus(this, infoRight, statusY, profile, { align: 'right' });
+    addMenuHeaderRule(this, 48, 92, 704);
+    addUiText(this, 64, 124, 'Choose your path', 'heading', { color: UI.cream }).setOrigin(0, 0.5);
     const destinations = [
       ['Begin run', () => this.startRun('standard')],
       ['Daily quest', () => this.startRun('daily')],
@@ -166,59 +171,65 @@ export class HomeScene extends Scene {
       ['Hall of rallies', () => this.scene.start('LeaderboardScene')],
       ['Relic vault', () => this.scene.start('TrophyScene')],
     ] as const;
+    const menuStartY = 182;
     destinations.forEach(([label, action], index) => {
-      addDarkButton(this, 198, 145 + index * 57, label, action, 268, 44, this.busy, false);
+      addDarkButton(this, 198, menuStartY + index * 58, label, action, 268, 44, this.busy, false);
     });
+    const divider = this.add.graphics().setDepth(2);
+    divider.lineStyle(1, 0x294149, 0.65);
+    divider.lineBetween(378, 114, 378, 432);
     const act = gameState.boot?.init.daily.acts[0];
-    const todayX = 434;
-    const todayW = 298;
-    const todayLabel = addUiText(this, todayX, 96, 'Today', 'caption', { color: UI.goldSoft }).setOrigin(0, 0);
     if (act) {
-      const ruleText = addUiText(this, todayX, todayLabel.y + todayLabel.height + 8, ARENA_RULES[act.arenaRule].name, 'heading', { color: UI.cream, maxWidth: todayW }).setOrigin(0, 0);
-      const detailText = addUiText(this, todayX, ruleText.y + ruleText.height + 8, `${ENEMY_ARCHETYPES[act.enemyArchetype].name}\n${CONTRACTS[act.contract].name}`, 'body', { color: UI.muted, lineSpacing: 5, maxWidth: todayW }).setOrigin(0, 0);
-      const utcDate = gameState.boot?.init.daily.utcDate ?? '';
-      const streak = dailyStreakStatus(profile, utcDate);
-      const streakText = addUiText(this, todayX, detailText.y + detailText.height + 8, streak.label, 'caption', {
-        color: streak.clearedToday ? UI.success : UI.goldSoft,
-        maxWidth: todayW,
-      }).setOrigin(0, 0);
-      const standing = gameState.boot?.init.dailyLeaderboard;
-      addUiText(this, todayX, streakText.y + streakText.height + 6, dailyLeaderboardStatus(standing?.rank ?? null, standing?.score ?? null), 'micro', {
-        color: UI.muted,
-        maxWidth: todayW,
-      }).setOrigin(0, 0);
+      const todayPanelY = 182;
+      const todayPanelH = 154;
+      this.stackTodayPanel(profile, act, infoX, todayPanelY, infoW, todayPanelH);
     }
-    this.add.rectangle(582, 218, 298, 1, 0x35515a, 0.8).setDepth(2);
-    addUiText(this, 434, 252, 'Current loadout', 'heading', { color: UI.cream }).setOrigin(0, 0.5);
-    const paddle = PADDLE_SKINS[profile.equippedPaddle];
-    const ball = BALL_SKINS[profile.equippedBall];
-    const familiar = FAMILIARS[profile.equippedFamiliar];
-    const loadout = [
-      [paddle ? ARMORY_TEXTURE[paddle.id] ?? `${paddle.assetKey}.idle` : 'ui.category.paddle', paddle?.name ?? 'Weapon', Boolean(paddle && ARMORY_TEXTURE[paddle.id])],
-      [ball?.assetKey ?? 'ui.category.ball', ball?.name ?? 'Orb', false],
-      [familiar ? `${familiar.previewAssetKey}.idle` : 'ui.category.familiar', familiar?.name ?? 'Familiar', false],
-    ] as const;
-    loadout.forEach(([frame, name, standalone], index) => {
-      const x = 474 + index * 108;
-      const image = standalone ? this.add.image(x, 321, frame) : this.add.image(x, 321, 'game-atlas', frame);
-      image.setDisplaySize(82, 82).setDepth(3);
-      addUiText(this, x, 374, name, 'caption', { color: UI.cream, align: 'center', wordWrap: { width: 98 } }).setOrigin(0.5, 0).setDepth(3);
-      if (!reducedMotion()) this.tweens.add({ targets: image, y: image.y - 4, yoyo: true, repeat: -1, duration: 650 + index * 120 });
-    });
-    addDarkButton(this, 654, 433, gameAudio.isMuted ? 'Sound off' : 'Sound on', () => { gameAudio.toggleMute(); this.render(); }, 142, 34);
-    if (this.errorMessage) addUiText(this, 434, 427, this.errorMessage, 'micro', { color: UI.accentSoft, wordWrap: { width: 170 } }).setOrigin(0, 0.5);
+    const loadoutIconSize = 68;
+    const loadoutPanelY = 352;
+    this.renderLoadoutPanel(profile, infoX, loadoutPanelY, infoW, loadoutIconSize);
+    addDarkButton(this, infoX, 436, gameAudio.isMuted ? 'Sound off' : 'Sound on', () => { gameAudio.toggleMute(); this.render(); }, 142, 34);
+    if (this.errorMessage) addUiText(this, infoX, 404, this.errorMessage, 'micro', { color: UI.accentSoft, align: 'center', wordWrap: { width: 220 } }).setOrigin(0.5);
+  }
+
+  private portraitMenuBlockHeight(height: number, hasToday: boolean, hasError: boolean) {
+    const menuButtonHeight = 54;
+    const menuButtonGap = 12;
+    const sectionGap = 22;
+    const headerBlock = 88;
+    const pathBlock = 52;
+    const menuBlock = 5 * menuButtonHeight + 4 * menuButtonGap;
+    const todayPanelH = hasToday ? Math.min(172, Math.max(148, height * 0.11)) : 0;
+    const loadoutIconSize = Math.min(92, height * 0.075);
+    const loadoutPanelH = this.loadoutPanelHeight(loadoutIconSize);
+    const footerBlock = (hasError ? 30 : 0) + 42 + 28;
+    const gaps = sectionGap * (hasToday ? 3 : 2);
+    return {
+      total: headerBlock + pathBlock + menuBlock + todayPanelH + loadoutPanelH + footerBlock + gaps,
+      menuButtonHeight,
+      menuButtonGap,
+      sectionGap,
+      todayPanelH,
+      loadoutIconSize,
+      loadoutPanelH,
+    };
   }
 
   private renderPortraitMenu(profile: PlayerProfile, layout: BookLayout) {
-    const { centerX, left, width, top, height } = layout;
-    const yAt = (fraction: number) => top + height * fraction;
+    const { centerX, width, top, height } = layout;
     const buttonWidth = Math.min(340, width - 72);
-    const menuButtonHeight = 58;
-    const menuButtonGap = 12;
-    const menuTop = yAt(0.12);
-    addUiText(this, left + 42, yAt(0.045), 'Paddleborn', 'title', { color: UI.cream }).setOrigin(0, 0.5);
-    addUiText(this, left + width - 42, yAt(0.045), `${profile.coins} coins`, 'caption', { color: UI.goldSoft }).setOrigin(1, 0.5);
-    addUiText(this, centerX, yAt(0.095), 'Choose your path', 'heading', { color: UI.cream }).setOrigin(0.5).setDepth(3);
+    const act = gameState.boot?.init.daily.acts[0];
+    const metrics = this.portraitMenuBlockHeight(height, Boolean(act), Boolean(this.errorMessage));
+    let y = top + Math.max(18, (height - metrics.total) / 2);
+
+    const logo = addPaddlebornLogo(this, centerX, y, { scale: 0.86, showTagline: false });
+    centerLogoOnX(logo, centerX);
+    y += 40;
+    addPlayerStatus(this, centerX, y, profile, { align: 'center' });
+    y += 34;
+
+    addUiText(this, centerX, y, 'Choose your path', 'heading', { color: UI.cream }).setOrigin(0.5).setDepth(3);
+    y += 36;
+
     const destinations = [
       ['Begin run', () => this.startRun('standard')],
       ['Daily quest', () => this.startRun('daily')],
@@ -227,50 +238,88 @@ export class HomeScene extends Scene {
       ['Relic vault', () => this.scene.start('TrophyScene')],
     ] as const;
     destinations.forEach(([label, action], index) => {
-      const y = menuTop + menuButtonHeight / 2 + index * (menuButtonHeight + menuButtonGap);
-      addDarkButton(this, centerX, y, label, action, buttonWidth, menuButtonHeight, this.busy);
+      const buttonY = y + metrics.menuButtonHeight / 2 + index * (metrics.menuButtonHeight + metrics.menuButtonGap);
+      addDarkButton(this, centerX, buttonY, label, action, buttonWidth, metrics.menuButtonHeight, this.busy);
     });
-    const act = gameState.boot?.init.daily.acts[0];
+    y += 5 * metrics.menuButtonHeight + 4 * metrics.menuButtonGap + metrics.sectionGap;
+
     if (act) {
-      const panelH = height * 0.12;
-      addDarkPanel(this, centerX, yAt(0.58), buttonWidth, panelH, 1);
-      const todayX = left + 72;
-      const todayW = buttonWidth - 60;
-      const todayTop = yAt(0.58) - panelH / 2 + 12;
-      const todayLabel = addUiText(this, todayX, todayTop, 'Today', 'caption', { color: UI.goldSoft }).setOrigin(0, 0).setDepth(3);
-      const ruleText = addUiText(this, todayX, todayLabel.y + todayLabel.height + 6, ARENA_RULES[act.arenaRule].name, 'heading', { color: UI.cream, maxWidth: todayW }).setOrigin(0, 0).setDepth(3);
-      const detailText = addUiText(this, todayX, ruleText.y + ruleText.height + 6, `${ENEMY_ARCHETYPES[act.enemyArchetype].name} / ${CONTRACTS[act.contract].name}`, 'caption', { color: UI.muted, maxWidth: todayW }).setOrigin(0, 0).setDepth(3);
-      const utcDate = gameState.boot?.init.daily.utcDate ?? '';
-      const streak = dailyStreakStatus(profile, utcDate);
-      const streakText = addUiText(this, todayX, detailText.y + detailText.height + 6, streak.label, 'micro', {
-        color: streak.clearedToday ? UI.success : UI.goldSoft,
-        maxWidth: todayW,
-      }).setOrigin(0, 0).setDepth(3);
-      const standing = gameState.boot?.init.dailyLeaderboard;
-      addUiText(this, todayX, streakText.y + streakText.height + 4, dailyLeaderboardStatus(standing?.rank ?? null, standing?.score ?? null), 'micro', {
-        color: UI.muted,
-        maxWidth: todayW,
-      }).setOrigin(0, 0).setDepth(3);
+      const panelY = y + metrics.todayPanelH / 2;
+      this.stackTodayPanel(profile, act, centerX, panelY, buttonWidth, metrics.todayPanelH);
+      y += metrics.todayPanelH + metrics.sectionGap;
     }
+
+    const loadoutPanelY = y + metrics.loadoutPanelH / 2;
+    this.renderLoadoutPanel(profile, centerX, loadoutPanelY, buttonWidth, metrics.loadoutIconSize);
+    y += metrics.loadoutPanelH + metrics.sectionGap;
+
+    if (this.errorMessage) {
+      addUiText(this, centerX, y, this.errorMessage, 'caption', { color: UI.accentSoft, align: 'center', wordWrap: { width: buttonWidth } }).setOrigin(0.5).setDepth(3);
+      y += 30;
+    }
+    addDarkButton(this, centerX, y + 21, gameAudio.isMuted ? 'Sound off' : 'Sound on', () => { gameAudio.toggleMute(); this.render(); }, Math.min(230, buttonWidth * 0.45), 42);
+  }
+
+  private loadoutPanelHeight(iconSize: number) {
+    return 16 + 18 + 12 + iconSize + 10 + 18 + 22;
+  }
+
+  private stackTodayPanel(
+    profile: PlayerProfile,
+    act: DailyActCard,
+    centerX: number,
+    panelY: number,
+    panelW: number,
+    panelH: number,
+  ) {
+    addDarkPanel(this, centerX, panelY, panelW, panelH, 1);
+    const todayW = panelW - 48;
+    let y = panelY - panelH / 2 + 14;
+    const stackTodayLine = (text: string, role: 'caption' | 'heading' | 'micro', color: string) => {
+      const line = addUiText(this, centerX, y, text, role, { color, align: 'center', maxWidth: todayW }).setOrigin(0.5, 0).setDepth(3);
+      y += line.height + 6;
+      return line;
+    };
+    stackTodayLine('Today', 'caption', UI.goldSoft);
+    stackTodayLine(ARENA_RULES[act.arenaRule].name, 'heading', UI.cream);
+    stackTodayLine(`${ENEMY_ARCHETYPES[act.enemyArchetype].name} / ${CONTRACTS[act.contract].name}`, 'caption', UI.muted);
+    const utcDate = gameState.boot?.init.daily.utcDate ?? '';
+    const streak = dailyStreakStatus(profile, utcDate);
+    stackTodayLine(streak.label, 'micro', streak.clearedToday ? UI.success : UI.goldSoft);
+    const standing = gameState.boot?.init.dailyLeaderboard;
+    stackTodayLine(dailyLeaderboardStatus(standing?.rank ?? null, standing?.score ?? null), 'micro', UI.muted);
+  }
+
+  private renderLoadoutPanel(
+    profile: PlayerProfile,
+    centerX: number,
+    panelY: number,
+    panelW: number,
+    iconSize: number,
+  ) {
+    const panelH = this.loadoutPanelHeight(iconSize);
+    const top = panelY - panelH / 2;
+    addDarkPanel(this, centerX, panelY, panelW, panelH, 1);
+    addUiText(this, centerX, top + 16, 'Current loadout', 'caption', { color: UI.goldSoft, align: 'center' }).setOrigin(0.5, 0).setDepth(3);
     const paddle = PADDLE_SKINS[profile.equippedPaddle];
     const ball = BALL_SKINS[profile.equippedBall];
     const familiar = FAMILIARS[profile.equippedFamiliar];
-    addUiText(this, left + 42, yAt(0.69), 'Current loadout', 'heading', { color: UI.cream }).setOrigin(0, 0.5);
     const loadout = [
       [paddle ? ARMORY_TEXTURE[paddle.id] ?? `${paddle.assetKey}.idle` : 'ui.category.paddle', paddle?.name ?? 'Weapon', Boolean(paddle && ARMORY_TEXTURE[paddle.id])],
       [ball?.assetKey ?? 'ui.category.ball', ball?.name ?? 'Orb', false],
       [familiar ? `${familiar.previewAssetKey}.idle` : 'ui.category.familiar', familiar?.name ?? 'Familiar', false],
     ] as const;
-    const slotWidth = buttonWidth / 3;
+    const slotWidth = panelW / 3;
+    const iconY = top + 16 + 18 + 12 + iconSize / 2;
+    const nameY = top + 16 + 18 + 12 + iconSize + 10;
     loadout.forEach(([frame, name, standalone], index) => {
       const x = centerX - slotWidth + index * slotWidth;
-      const image = standalone ? this.add.image(x, yAt(0.77), frame) : this.add.image(x, yAt(0.77), 'game-atlas', frame);
-      image.setDisplaySize(Math.min(126, height * 0.09), Math.min(126, height * 0.09)).setDepth(3);
-      addUiText(this, x, yAt(0.83), name, 'caption', { color: UI.cream, align: 'center', wordWrap: { width: slotWidth - 20 } }).setOrigin(0.5).setDepth(3);
-      if (!reducedMotion()) this.tweens.add({ targets: image, y: image.y - 5, yoyo: true, repeat: -1, duration: 760 + index * 90, ease: 'Sine.InOut' });
+      const image = standalone ? this.add.image(x, iconY, frame) : this.add.image(x, iconY, 'game-atlas', frame);
+      image.setDisplaySize(iconSize, iconSize).setDepth(3);
+      addUiText(this, x, nameY, name, 'caption', { color: UI.cream, align: 'center', wordWrap: { width: slotWidth - 20 } }).setOrigin(0.5, 0).setDepth(3);
+      if (!reducedMotion()) this.tweens.add({ targets: image, y: image.y - 4, yoyo: true, repeat: -1, duration: 650 + index * 120, ease: 'Sine.InOut' });
     });
-    if (this.errorMessage) addUiText(this, centerX, yAt(0.88), this.errorMessage, 'caption', { color: UI.accentSoft, align: 'center', wordWrap: { width: buttonWidth } }).setOrigin(0.5);
-    addDarkButton(this, centerX, yAt(0.93), gameAudio.isMuted ? 'Sound off' : 'Sound on', () => { gameAudio.toggleMute(); this.render(); }, Math.min(230, buttonWidth * 0.45), 42);
+    return panelH;
   }
 
   private renderShop(profile: PlayerProfile) {

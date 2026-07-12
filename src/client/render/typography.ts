@@ -8,7 +8,7 @@ import { GAME_HEIGHT, GAME_WIDTH, renderResolution } from '../layout';
  * is shrunk on small viewports so labels stay legible after downscaling.
  */
 export const FONT = {
-  display: '"Avenir Next Condensed", "Arial Narrow", system-ui, sans-serif',
+  display: '"Cinzel", "Palatino Linotype", "Book Antiqua", Georgia, serif',
   body: '"Avenir Next", system-ui, -apple-system, "Segoe UI", sans-serif',
 } as const;
 

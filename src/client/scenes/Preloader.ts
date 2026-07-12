@@ -1,6 +1,7 @@
 import { Scene } from 'phaser';
 import * as Phaser from 'phaser';
 import { view } from '../layout';
+import { addPaddlebornLogo } from '../render/brand';
 import { addMenuBackdrop } from '../render/menuBackdrop';
 import { addUiText } from '../render/typography';
 import { sharpenSceneText } from '../render/theme';
@@ -35,7 +36,7 @@ export class Preloader extends Scene {
       if (this.textures.exists(key)) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
     }
     addMenuBackdrop(this);
-    addUiText(this, cx, cy, 'PADDLEBORN', 'display', { color: '#e8b830', letterSpacing: 4 }).setOrigin(0.5);
+    addPaddlebornLogo(this, cx, cy - 18, { scale: 1.35, showTagline: true, depth: 3 });
     registerKenneyFx(this);
     sharpenSceneText(this);
     this.time.delayedCall(250, () => this.scene.start('HomeScene'));

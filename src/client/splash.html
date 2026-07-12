@@ -1,27 +1,42 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <link rel="stylesheet" type="text/css" href="splash.css" />
     <meta charset="UTF-8" />
     <meta
       name="viewport"
       content="initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, width=device-width, height=device-height, user-scalable=0"
     />
-    <title>Paddleborn</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&display=swap"
+      rel="stylesheet"
+    />
   </head>
   <body class="app">
-    <div class="content">
-      <h1 class="title" id="title"></h1>
-      <p class="tagline">Roguelite Pong in the pit. Rally, draft perks, kit out your loadout.</p>
-      <div class="hints">
-        <p><span class="label">Daily quest</span> Today's shared challenge and leaderboard</p>
-        <p><span class="label">Begin run</span> Practice runs and earn Armory coins</p>
-        <p><span class="label">Armory</span> Equipped gear changes how you play</p>
+    <div class="shell">
+      <div class="glow" aria-hidden="true"></div>
+      <div class="card">
+        <div class="brand">
+          <img class="mark" src="snoo.png" alt="" width="44" height="44" />
+          <div class="brand-copy">
+            <p class="eyebrow">Roguelite Pong</p>
+            <h1 class="title" id="title">Paddleborn</h1>
+          </div>
+        </div>
+        <p class="tagline">Rally the orb. Draft perks. Kit out your loadout.</p>
+        <p class="description">
+          Survive shifting arena rules, clear today's shared daily quest for leaderboard glory,
+          and spend Armory coins on weapons, orbs, familiars, and courts that change every run.
+        </p>
+        <ul class="features">
+          <li>Daily quest</li>
+          <li>Perk drafts</li>
+          <li>Armory meta</li>
+        </ul>
+        <button class="start-button" id="start-button" type="button">Play Paddleborn</button>
       </div>
     </div>
-    <div>
-      <button class="start-button" id="start-button">Play Paddleborn</button>
-    </div>
-    <script type="module" src="splash.ts" defer></script>
+    <script type="module" src="splash.ts"></script>
   </body>
 </html>

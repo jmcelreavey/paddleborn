@@ -1,11 +1,19 @@
 import type Phaser from 'phaser';
 import type { CreatureType, PowerUpType } from '../../shared/types';
 
-export const FAMILIAR_PERCH_X = 162;
-export const FAMILIAR_PERCH_Y = 452;
-// Mirrored alcove on the enemy's side — the opponent has a co-signed familiar too.
-export const ENEMY_PERCH_X = 638;
-export const ENEMY_PERCH_Y = 452;
+import type { FamiliarPerchLayout } from '../layout';
+
+export const FAMILIAR_PERCH_X = 108;
+export const FAMILIAR_PERCH_Y = 118;
+export const ENEMY_PERCH_X = 692;
+export const ENEMY_PERCH_Y = 118;
+
+const DEFAULT_PERCH_LAYOUT: FamiliarPerchLayout = {
+  playerX: 108,
+  playerY: 118,
+  enemyX: 692,
+  enemyY: 118,
+};
 
 function color(value: string) {
   return Number.parseInt(value.replace('#', '0x'), 16);
@@ -89,7 +97,8 @@ export function drawCourt(
   graphics: Phaser.GameObjects.Graphics,
   court: { bg: string; grid: string; line: string; assetKey?: string },
   width: number,
-  height: number
+  height: number,
+  perches: FamiliarPerchLayout = DEFAULT_PERCH_LAYOUT,
 ) {
   const key = court.assetKey ?? '';
   const line = rgba(court.line, 0x6b5a4f);
@@ -142,8 +151,8 @@ export function drawCourt(
   drawCourtAmbience(graphics, key, width, height, horizon);
   drawLedgerBanner(graphics, width, accent);
   drawCollectorBooth(graphics, width, height, horizon, accent);
-  drawFamiliarPerch(graphics, FAMILIAR_PERCH_X, FAMILIAR_PERCH_Y);
-  drawFamiliarPerch(graphics, ENEMY_PERCH_X, ENEMY_PERCH_Y);
+  drawFamiliarPerch(graphics, perches.playerX, perches.playerY);
+  drawFamiliarPerch(graphics, perches.enemyX, perches.enemyY);
 
   // --- Vignette to focus the play area.
   graphics.fillStyle(0x000000, 0.28);
@@ -166,6 +175,7 @@ export function drawQuietCourtOverlay(
   court: { line: string },
   width: number,
   height: number,
+  perches: FamiliarPerchLayout = DEFAULT_PERCH_LAYOUT,
 ) {
   const line = rgba(court.line, 0x6b5a4f);
   const accent = line.color;
@@ -178,8 +188,8 @@ export function drawQuietCourtOverlay(
   graphics.lineStyle(2, accent, 0.42);
   for (let y = 62; y < height - 48; y += 34) graphics.lineBetween(centerX, y, centerX, y + 15);
 
-  drawFamiliarPerch(graphics, FAMILIAR_PERCH_X, FAMILIAR_PERCH_Y);
-  drawFamiliarPerch(graphics, ENEMY_PERCH_X, ENEMY_PERCH_Y);
+  drawFamiliarPerch(graphics, perches.playerX, perches.playerY);
+  drawFamiliarPerch(graphics, perches.enemyX, perches.enemyY);
 }
 
 function drawCourtAmbience(graphics: Phaser.GameObjects.Graphics, key: string, width: number, height: number, horizon: number) {

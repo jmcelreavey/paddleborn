@@ -1,8 +1,10 @@
 import { Scene } from 'phaser';
 import * as Phaser from 'phaser';
 import { ARENA_RULES, CONTRACTS, ENEMY_ARCHETYPES } from '../../shared/daily';
-import { GAME_CENTER_X, GAME_HEIGHT, GAME_WIDTH, runControlBand, view, WEAPON_DISPLAY_PX } from '../layout';
-import { drawCourt, drawQuietCourtOverlay, ENEMY_PERCH_X, ENEMY_PERCH_Y, FAMILIAR_PERCH_X, FAMILIAR_PERCH_Y } from '../render/assets';
+import { GAME_CENTER_X, GAME_HEIGHT, GAME_WIDTH, familiarPerchLayout, runControlBand, view, WEAPON_DISPLAY_PX } from '../layout';
+import type { FamiliarPerchLayout } from '../layout';
+import { drawCourt, drawQuietCourtOverlay } from '../render/assets';
+import { RunHud } from '../render/runHud';
 import { addUiText } from '../render/typography';
 import { PIXEL, reducedMotion, sharpenSceneText, UI } from '../render/theme';
 import { gameState } from '../state';
@@ -12,12 +14,18 @@ import { gameAudio } from '../audio';
 import { kenneyFxKindFromFrame, playKenneyFx } from '../fx/kenneyFx';
 
 const ENEMY_PET_KEY = 'familiar.cindlet';
+const FAMILIAR_SPRITE_LIFT = 22;
+/** Matches ledger board center in drawFamiliarPerch (y + 28 + 5). */
+const PERCH_SCORE_Y_OFFSET = 33;
 
 export class RunScene extends Scene {
   private runtime!: ClientRunRuntime;
+  private perchLayout!: FamiliarPerchLayout;
   private courtBackground!: Phaser.GameObjects.Graphics;
   private graphics!: Phaser.GameObjects.Graphics;
-  private hudText!: Phaser.GameObjects.Text;
+  private runHud!: RunHud;
+  private playerPerchScore!: Phaser.GameObjects.Text;
+  private enemyPerchScore!: Phaser.GameObjects.Text;
   private playerSprite!: Phaser.GameObjects.Image;
   private aiSprite!: Phaser.GameObjects.Image;
   private aiFamiliarSprite!: Phaser.GameObjects.Image;
@@ -65,6 +73,7 @@ export class RunScene extends Scene {
     this.creatureSprites.clear();
     gameAudio.setMode('run');
     const v = view(this);
+    this.perchLayout = familiarPerchLayout(v);
     const band = runControlBand(v);
     this.courtTop = 0;
     const portraitControls = band.active;
@@ -75,21 +84,28 @@ export class RunScene extends Scene {
       addUiText(this, GAME_CENTER_X, band.top + 18, 'CONTROLS', 'micro', { color: UI.muted, fontStyle: 'bold' }).setOrigin(0.5).setDepth(7);
     }
     this.courtBackground = this.add.graphics().setDepth(-5);
-    drawCourt(this.courtBackground, this.runtime.engine.court, GAME_WIDTH, GAME_HEIGHT);
+    drawCourt(this.courtBackground, this.runtime.engine.court, GAME_WIDTH, GAME_HEIGHT, this.perchLayout);
     this.graphics = this.add.graphics();
-    this.add.rectangle(GAME_CENTER_X, 34, 620, 52, PIXEL.panel, 0.82).setStrokeStyle(1, 0xe8b830, 0.36).setDepth(7);
-    this.hudText = addUiText(this, GAME_CENTER_X, 12, '', 'micro', {
-      color: PIXEL.cream,
-      fontSize: portraitControls ? '14px' : '12px',
-      align: 'center',
-      lineSpacing: 3,
-    }).setOrigin(0.5, 0).setDepth(8);
+    this.add.rectangle(GAME_CENTER_X, portraitControls ? 38 : 34, portraitControls ? GAME_WIDTH - 24 : 620, portraitControls ? 58 : 52, PIXEL.panel, 0.82).setStrokeStyle(1, 0xe8b830, 0.36).setDepth(7);
+    this.runHud = new RunHud(this, GAME_CENTER_X, portraitControls ? 18 : 16, { compact: portraitControls, depth: 8 });
     this.playerSprite = this.add.image(0, 0, 'game-atlas', `${this.runtime.engine.paddleSkin.assetKey}.idle`).setDepth(5).setDisplaySize(WEAPON_DISPLAY_PX, WEAPON_DISPLAY_PX);
     this.aiSprite = this.add.image(0, 0, 'game-atlas', 'paddle.ai.idle').setFlipX(true).setDepth(5).setDisplaySize(WEAPON_DISPLAY_PX, WEAPON_DISPLAY_PX);
     this.aiWeaponAnimating = false;
     this.aiStrikeTimers = [];
-    this.familiarSprite = this.add.image(FAMILIAR_PERCH_X, FAMILIAR_PERCH_Y - 18, 'game-atlas', `${this.runtime.engine.familiar.previewAssetKey}.idle`).setDepth(6).setDisplaySize(52, 52);
-    this.aiFamiliarSprite = this.add.image(ENEMY_PERCH_X, ENEMY_PERCH_Y - 18, 'game-atlas', `${ENEMY_PET_KEY}.idle`).setFlipX(true).setDepth(6).setDisplaySize(48, 48);
+    this.familiarSprite = this.add.image(this.perchLayout.playerX, this.perchLayout.playerY - FAMILIAR_SPRITE_LIFT, 'game-atlas', `${this.runtime.engine.familiar.previewAssetKey}.idle`).setDepth(6).setDisplaySize(52, 52);
+    this.aiFamiliarSprite = this.add.image(this.perchLayout.enemyX, this.perchLayout.enemyY - FAMILIAR_SPRITE_LIFT, 'game-atlas', `${ENEMY_PET_KEY}.idle`).setFlipX(true).setDepth(6).setDisplaySize(48, 48);
+    this.playerPerchScore = addUiText(this, this.perchLayout.playerX, this.perchLayout.playerY + PERCH_SCORE_Y_OFFSET, '0/3', 'micro', {
+      color: PIXEL.cream,
+      fontSize: '11px',
+      fontStyle: 'bold',
+      align: 'center',
+    }).setOrigin(0.5).setDepth(7);
+    this.enemyPerchScore = addUiText(this, this.perchLayout.enemyX, this.perchLayout.enemyY + PERCH_SCORE_Y_OFFSET, '0', 'micro', {
+      color: '#f0a8a0',
+      fontSize: '11px',
+      fontStyle: 'bold',
+      align: 'center',
+    }).setOrigin(0.5).setDepth(7);
     if (portraitControls) {
       const buttonWidth = Math.min(118, (GAME_WIDTH - 48) / 3);
       const buttonHeight = Math.min(72, band.height - 48);
@@ -160,7 +176,19 @@ export class RunScene extends Scene {
     const act = this.runtime.engine.currentAct;
     const expedition = act ? `ACT ${snapshot.actIndex + 1} · ${ARENA_RULES[act.arenaRule].name} vs ${ENEMY_ARCHETYPES[act.enemyArchetype].name} · ${CONTRACTS[act.contract].name}: ${this.contractProgress(act.contract, snapshot.powerupsCollected, snapshot.actDamageTaken, snapshot.actElapsedMs)}` : '';
     const nextHeat = snapshot.rallyHeat < 12 ? Math.min(12, (snapshot.rallyHeatBand + 1) * 3) : 12;
-    this.hudText.setText(`HP ${snapshot.hp}/${snapshot.maxHp}  ·  R${snapshot.totalRoundsWon + 1}  ·  SCORE ${snapshot.points}/${snapshot.pointsNeeded}  ·  COINS ${snapshot.coins}  ·  STREAK ${snapshot.winStreak}  ·  SHIELD ${snapshot.hasShield ? 'ON' : 'OFF'}  ·  HEAT ${snapshot.rallyHeat}/12 ×${snapshot.rallyHeatMultiplier.toFixed(2)} → ${nextHeat}${expedition ? `\n${expedition}` : ''}`);
+    this.runHud.update({
+      hp: snapshot.hp,
+      maxHp: snapshot.maxHp,
+      coins: snapshot.coins,
+      hasShield: snapshot.hasShield,
+      round: snapshot.totalRoundsWon + 1,
+      winStreak: snapshot.winStreak,
+      rallyHeat: snapshot.rallyHeat,
+      rallyHeatMultiplier: snapshot.rallyHeatMultiplier,
+      nextHeat,
+    }, expedition);
+    this.playerPerchScore.setText(`${snapshot.points}/${snapshot.pointsNeeded}`);
+    this.enemyPerchScore.setText(`${snapshot.rivalPoints}`);
     this.playSnapshotFeedback(snapshot);
     this.previousSnapshot = snapshot;
     const nextScene = snapshot.gameOver || snapshot.completed ? 'ResultScene' : snapshot.waitingDraft ? 'DraftScene' : null;
@@ -189,8 +217,10 @@ export class RunScene extends Scene {
   private activateFamiliar() {
     if (this.sceneTransitioning) return;
     if (!this.runtime.activateFamiliar()) return;
-    gameAudio.familiar();
-    this.playWeaponAbility('ability');
+    const familiar = this.runtime.engine.familiar;
+    gameAudio.familiarPet(familiar.id);
+    gameAudio.familiarAbility(familiar.abilityId);
+    this.playWeaponAbility('ability', false);
     this.playFamiliar('active');
   }
 
@@ -210,7 +240,7 @@ export class RunScene extends Scene {
   private renderCourt() {
     const renderable = this.runtime.engine.getRenderable();
     this.graphics.clear();
-    drawQuietCourtOverlay(this.graphics, renderable.court, GAME_WIDTH, GAME_HEIGHT);
+    drawQuietCourtOverlay(this.graphics, renderable.court, GAME_WIDTH, GAME_HEIGHT, this.perchLayout);
     this.graphics.lineStyle(4, PIXEL.ink, 1);
     this.graphics.strokeRect(4, 4, GAME_WIDTH - 8, GAME_HEIGHT - 8);
     this.drawDailyRule(renderable.dailyAct?.arenaRule, renderable.stormCountdown);
@@ -221,7 +251,7 @@ export class RunScene extends Scene {
     this.updateAiFamiliar(renderable.aiSkillPulse || renderable.aiFocusActive);
     if (renderable.aiSkillPulse) {
       this.graphics.lineStyle(2, 0xf87171, 0.7);
-      this.graphics.strokeCircle(ENEMY_PERCH_X, ENEMY_PERCH_Y - 18, 24);
+      this.graphics.strokeCircle(this.perchLayout.enemyX, this.perchLayout.enemyY - FAMILIAR_SPRITE_LIFT, 24);
     }
     if (renderable.aiShield) {
       this.graphics.lineStyle(2, 0xfacc15, 0.8);
@@ -308,7 +338,7 @@ export class RunScene extends Scene {
       else if (id === 'cindlet' || id === 'voltkit') oy = -Math.abs(Math.sin(now / 240) * 3);
       else oy = Math.sin(now / 500) * 2;
     }
-    this.familiarSprite.setPosition(FAMILIAR_PERCH_X, Math.round(FAMILIAR_PERCH_Y - 18 + oy - this.familiarHop)).setRotation(rot);
+    this.familiarSprite.setPosition(this.perchLayout.playerX, Math.round(this.perchLayout.playerY - FAMILIAR_SPRITE_LIFT + oy - this.familiarHop)).setRotation(rot);
   }
 
   private syncSprites<T extends object & { x: number; y: number }>(actors: T[], sprites: Map<object, Phaser.GameObjects.Image>, frame: (actor: T) => string, size: number, roam = false) {
@@ -335,25 +365,43 @@ export class RunScene extends Scene {
       if (!sprite) continue;
       sprites.delete(collection.actor);
       const forEnemy = collection.owner === 'ai';
-      if (forEnemy) gameAudio.enemyHit();
-      else gameAudio.collect(collection.hostile);
+      gameAudio.collectOrb(collection.kind, collection.type, collection.hostile || forEnemy);
       sprite.setFrame(`${collection.kind}.${collection.type}.${forEnemy || collection.hostile ? 'angry' : 'happy'}`).setDepth(7);
       if (reducedMotion()) this.time.delayedCall(100, () => sprite.destroy());
       else this.tweens.add({ targets: sprite, y: sprite.y - 12, scale: 1.35, alpha: 0, duration: 260, onComplete: () => sprite.destroy() });
     }
   }
 
+  private flashPerchScore(text: Phaser.GameObjects.Text, tint: number) {
+    text.setTint(tint);
+    this.time.delayedCall(140, () => text.clearTint());
+  }
+
   private playSnapshotFeedback(snapshot: RunSnapshot) {
     const previous = this.previousSnapshot;
     if (!previous) return;
-    if (snapshot.points > previous.points) { gameAudio.score(); this.playFamiliar('cheer'); this.playEffect('effect.score', GAME_CENTER_X, 250, 70); }
-    if (snapshot.hp < previous.hp) { gameAudio.damage(); this.playFamiliar('sad'); this.playEffect('effect.damage', 52, snapshot.hp * 40 + 80, 60); if (!reducedMotion()) this.cameras.main.shake(70, 0.006); }
+    if (snapshot.points > previous.points) {
+      gameAudio.score();
+      this.playFamiliar('cheer');
+      this.playEffect('effect.score', this.perchLayout.playerX, this.perchLayout.playerY + 8, 70);
+      this.flashPerchScore(this.playerPerchScore, 0xfbbf24);
+    }
+    if (snapshot.rivalPoints > previous.rivalPoints) {
+      gameAudio.enemyHit();
+      this.playEffect('effect.damage', this.perchLayout.enemyX, this.perchLayout.enemyY + 8, 56);
+      this.flashPerchScore(this.enemyPerchScore, 0xf87171);
+    }
+    if (snapshot.hp < previous.hp) {
+      gameAudio.damage();
+      this.playFamiliar('sad');
+      this.playEffect('effect.damage', 52, snapshot.hp * 40 + 80, 60);
+      if (!reducedMotion()) this.cameras.main.shake(70, 0.006);
+    }
     if (previous.hasShield && !snapshot.hasShield && snapshot.hp === previous.hp) { gameAudio.shieldBreak(); this.playFamiliar('sad'); this.playEffect('effect.damage', 58, 250, 48); }
     if (snapshot.rallyHeatBand > previous.rallyHeatBand) {
       this.playEffect('effect.heat', GAME_CENTER_X, 70, 54);
       if (!reducedMotion()) this.cameras.main.flash(60, 251, 191, 36, false);
-      this.hudText.setTint(0xfbbf24);
-      this.time.delayedCall(120, () => this.hudText.clearTint());
+      this.runHud.flashHeat();
     }
   }
 
@@ -438,11 +486,12 @@ export class RunScene extends Scene {
     const frame = active ? this.loopFrame(`${ENEMY_PET_KEY}.active`, 2, 150) : this.loopFrame(`${ENEMY_PET_KEY}.idle`, 2, 280);
     this.aiFamiliarSprite.setFrame(frame);
     const oy = reducedMotion() ? 0 : Math.sin(this.time.now / 300) * (active ? 4 : 2);
-    this.aiFamiliarSprite.setPosition(ENEMY_PERCH_X, Math.round(ENEMY_PERCH_Y - 18 + oy)).setDisplaySize(48, 48);
+    this.aiFamiliarSprite.setPosition(this.perchLayout.enemyX, Math.round(this.perchLayout.enemyY - FAMILIAR_SPRITE_LIFT + oy)).setDisplaySize(48, 48);
   }
 
-  private playWeaponAbility(state: 'slow' | 'ability') {
+  private playWeaponAbility(state: 'slow' | 'ability', withAudio = true) {
     const key = this.runtime.engine.paddleSkin.assetKey;
+    if (withAudio) gameAudio.weaponAbility(this.runtime.engine.paddleSkin.id, state);
     for (const timer of this.strikeTimers) timer.remove(false);
     this.strikeTimers = [];
     this.weaponAnimating = true;

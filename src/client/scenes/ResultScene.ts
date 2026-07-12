@@ -2,6 +2,7 @@ import { Scene } from 'phaser';
 import { GAME_RULESET_VERSION } from '../../shared/constants';
 import { apiSubmitRun } from '../api';
 import { applyMenuCamera, menuPanel, view } from '../layout';
+import { showAchievementToasts } from '../render/achievementToast';
 import { addMenuBackdrop } from '../render/menuBackdrop';
 import { addUiText } from '../render/typography';
 import { addModernButton, addModernPanel, PIXEL, sharpenSceneText, UI } from '../render/theme';
@@ -99,7 +100,7 @@ export class ResultScene extends Scene {
         }
       }
       if (response.newAchievements.length) {
-        lines.push({ text: `Unlocked: ${response.newAchievements.join(', ')}`, role: 'caption', color: PIXEL.gold });
+        showAchievementToasts(this, response.newAchievements);
       }
 
       const buttons = [{ label: 'BACK TO THE PIT', action: () => this.scene.start('HomeScene') }];

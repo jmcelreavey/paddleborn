@@ -9,6 +9,7 @@ import {
   upgradePrice,
 } from '../../shared/items';
 import type { PlayerProfile } from '../../shared/types';
+import { dailyStreakStatus } from '../dailyStatus';
 import { apiEquip, apiPurchase, apiStartRun } from '../api';
 import { applyMenuCamera, bookLayout, view, type BookLayout } from '../layout';
 import { addMenuBackdrop } from '../render/menuBackdrop';
@@ -159,7 +160,13 @@ export class HomeScene extends Scene {
     const todayLabel = addUiText(this, todayX, 96, 'Today', 'caption', { color: UI.goldSoft }).setOrigin(0, 0);
     if (act) {
       const ruleText = addUiText(this, todayX, todayLabel.y + todayLabel.height + 8, ARENA_RULES[act.arenaRule].name, 'heading', { color: UI.cream, maxWidth: todayW }).setOrigin(0, 0);
-      addUiText(this, todayX, ruleText.y + ruleText.height + 8, `${ENEMY_ARCHETYPES[act.enemyArchetype].name}\n${CONTRACTS[act.contract].name}`, 'body', { color: UI.muted, lineSpacing: 5, maxWidth: todayW }).setOrigin(0, 0);
+      const detailText = addUiText(this, todayX, ruleText.y + ruleText.height + 8, `${ENEMY_ARCHETYPES[act.enemyArchetype].name}\n${CONTRACTS[act.contract].name}`, 'body', { color: UI.muted, lineSpacing: 5, maxWidth: todayW }).setOrigin(0, 0);
+      const utcDate = gameState.boot?.init.daily.utcDate ?? '';
+      const streak = dailyStreakStatus(profile, utcDate);
+      addUiText(this, todayX, detailText.y + detailText.height + 8, streak.label, 'caption', {
+        color: streak.clearedToday ? UI.success : UI.goldSoft,
+        maxWidth: todayW,
+      }).setOrigin(0, 0);
     }
     this.add.rectangle(582, 218, 298, 1, 0x35515a, 0.8).setDepth(2);
     addUiText(this, 434, 252, 'Current loadout', 'heading', { color: UI.cream }).setOrigin(0, 0.5);
@@ -212,7 +219,13 @@ export class HomeScene extends Scene {
       const todayTop = yAt(0.58) - panelH / 2 + 12;
       const todayLabel = addUiText(this, todayX, todayTop, 'Today', 'caption', { color: UI.goldSoft }).setOrigin(0, 0).setDepth(3);
       const ruleText = addUiText(this, todayX, todayLabel.y + todayLabel.height + 6, ARENA_RULES[act.arenaRule].name, 'heading', { color: UI.cream, maxWidth: todayW }).setOrigin(0, 0).setDepth(3);
-      addUiText(this, todayX, ruleText.y + ruleText.height + 6, `${ENEMY_ARCHETYPES[act.enemyArchetype].name} / ${CONTRACTS[act.contract].name}`, 'caption', { color: UI.muted, maxWidth: todayW }).setOrigin(0, 0).setDepth(3);
+      const detailText = addUiText(this, todayX, ruleText.y + ruleText.height + 6, `${ENEMY_ARCHETYPES[act.enemyArchetype].name} / ${CONTRACTS[act.contract].name}`, 'caption', { color: UI.muted, maxWidth: todayW }).setOrigin(0, 0).setDepth(3);
+      const utcDate = gameState.boot?.init.daily.utcDate ?? '';
+      const streak = dailyStreakStatus(profile, utcDate);
+      addUiText(this, todayX, detailText.y + detailText.height + 6, streak.label, 'micro', {
+        color: streak.clearedToday ? UI.success : UI.goldSoft,
+        maxWidth: todayW,
+      }).setOrigin(0, 0).setDepth(3);
     }
     const paddle = PADDLE_SKINS[profile.equippedPaddle];
     const ball = BALL_SKINS[profile.equippedBall];

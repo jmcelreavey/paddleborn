@@ -43,6 +43,19 @@ body {
 .shell {
   position: relative;
   width: min(100%, 380px);
+  background-image: url("marketing/hero_a.jpg");
+  background-size: cover;
+  background-position: center 35%;
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+.shell::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(5, 8, 17, 0.55), rgba(5, 8, 17, 0.82));
+  pointer-events: none;
 }
 
 .glow {
@@ -57,6 +70,7 @@ body {
 
 .card {
   position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -81,7 +95,8 @@ body {
   border-radius: 12px;
   border: 1px solid rgba(245, 216, 120, 0.28);
   background: rgba(5, 8, 17, 0.65);
-  object-fit: cover;
+  object-fit: contain;
+  padding: 2px;
 }
 
 .brand-copy {

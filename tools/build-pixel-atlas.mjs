@@ -1,9 +1,13 @@
 import { deflateSync } from 'node:zlib';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { PNG } from 'pngjs';
+
+const LORA_DIR = new URL('./lora-sources/', import.meta.url);
+mkdirSync(LORA_DIR, { recursive: true });
 
 const CELL = 64;
 const COLS = 8;
-const ROWS = 42;
+const ROWS = 45;
 const width = CELL * COLS;
 const height = CELL * ROWS;
 const pixels = new Uint8Array(width * height * 4);
@@ -66,7 +70,42 @@ function makeSprite() {
   };
   return api;
 }
+function loraKey(frameName) {
+  return frameName.replace(/\./g, '_');
+}
+
+function loadLoraPng(frameName) {
+  const path = new URL(`${loraKey(frameName)}.png`, LORA_DIR);
+  if (!existsSync(path)) return null;
+  return PNG.sync.read(readFileSync(path));
+}
+
+function blitLoraIntoSprite(s, png, pad = 0.9) {
+  const scale = Math.min(CELL / png.width, CELL / png.height) * pad;
+  const dw = png.width * scale;
+  const dh = png.height * scale;
+  const ox = (CELL - dw) / 2;
+  const oy = (CELL - dh) / 2;
+  for (let py = 0; py < CELL; py += 1) {
+    for (let px = 0; px < CELL; px += 1) {
+      const sx = Math.floor((px - ox) / scale);
+      const sy = Math.floor((py - oy) / scale);
+      if (sx < 0 || sy < 0 || sx >= png.width || sy >= png.height) continue;
+      const si = (sy * png.width + sx) << 2;
+      const a = png.data[si + 3] / 255;
+      if (a <= 0) continue;
+      const hex = `#${png.data[si].toString(16).padStart(2, '0')}${png.data[si + 1].toString(16).padStart(2, '0')}${png.data[si + 2].toString(16).padStart(2, '0')}`;
+      s.dot(px, py, hex, a);
+    }
+  }
+}
+
 function addSprite(name, draw) { if (frameIndex >= COLS * ROWS) throw new Error(`Atlas capacity exceeded by ${name}`); const s = makeSprite(); draw(s); const [ox, oy] = frameOrigin(); for (let y = 0; y < CELL; y += 1) for (let x = 0; x < CELL; x += 1) { const si = (y * CELL + x) * 4; if (s.buf[si + 3] === 0) continue; const di = ((oy + y) * width + ox + x) * 4; pixels[di] = s.buf[si]; pixels[di + 1] = s.buf[si + 1]; pixels[di + 2] = s.buf[si + 2]; pixels[di + 3] = s.buf[si + 3]; } registerFrame(name); }
+function addSpriteFromLora(name, fallback, pad = 0.9) {
+  const png = loadLoraPng(name);
+  if (png) addSprite(name, (s) => { blitLoraIntoSprite(s, png, pad); s.outline(PAL.ink); });
+  else addSprite(name, fallback);
+}
 function frameOrigin() { return [(frameIndex % COLS) * CELL, Math.floor(frameIndex / COLS) * CELL]; }
 function registerFrame(name) { const [x, y] = frameOrigin(); frames[name] = { frame: { x, y, w: CELL, h: CELL }, rotated: false, trimmed: false, spriteSourceSize: { x: 0, y: 0, w: CELL, h: CELL }, sourceSize: { w: CELL, h: CELL } }; frameIndex += 1; }
 // Emit an animation loop: `${base}` is frame 0, `${base}_1`, `${base}_2`, ...
@@ -458,9 +497,81 @@ function drawAchSymbol(s, key) {
 }
 const BADGE_RAMPS = [PAL.gold, PAL.blue, PAL.moss, PAL.fire, PAL.purple, PAL.pink, PAL.cyan];
 const achievementKeys = ['ach.firstWin', 'ach.round5', 'ach.round10', 'ach.round20', 'ach.coinHoard', 'ach.maxUpgrades', 'ach.noDamage', 'ach.multiball5', 'ach.creature10', 'ach.shieldBreak3', 'ach.mossbitWin', 'ach.wispitWin', 'ach.cindletWin', 'ach.familiarUses20', 'ach.paddleCollection', 'ach.ballCollection', 'ach.courtCollection', 'ach.fullInventory', 'ach.dailyFirst', 'ach.arenaMaster', 'ach.enemyMaster', 'ach.contractSpecialist', 'ach.dailyStreak2', 'ach.dailyStreak3', 'ach.dailyStreak7', 'ach.winStreak3', 'ach.winStreak5', 'ach.winStreak8', 'ach.winStreak12', 'ach.glassHero', 'ach.speedDemon'];
-for (const [bi, key] of achievementKeys.entries()) addSprite(key, (s) => { const ramp = BADGE_RAMPS[bi % BADGE_RAMPS.length]; badgeFrame(s, ramp); drawAchSymbol(s, key); s.outline(PAL.ink); });
+for (const [bi, key] of achievementKeys.entries()) addSpriteFromLora(key, (s) => { const ramp = BADGE_RAMPS[bi % BADGE_RAMPS.length]; badgeFrame(s, ramp); drawAchSymbol(s, key); s.outline(PAL.ink); }, 0.82);
 
+function runeFrame(s, ramp, shape = 'diamond') {
+  s.glow(32, 32, 27, ramp[2], 0.28);
+  if (shape === 'shield') {
+    s.tri(32, 5, 10, 18, 32, 59, ramp[0]); s.tri(32, 5, 54, 18, 32, 59, ramp[1]);
+    s.tri(32, 10, 15, 20, 32, 52, ramp[2]); s.tri(32, 10, 49, 20, 32, 52, ramp[1]);
+  } else if (shape === 'hex') {
+    s.rect(13, 16, 38, 32, ramp[0]); s.tri(13, 16, 24, 5, 24, 16, ramp[1]); s.tri(51, 16, 40, 5, 40, 16, ramp[2]);
+    s.tri(13, 48, 24, 59, 24, 48, ramp[0]); s.tri(51, 48, 40, 59, 40, 48, ramp[1]); s.rect(17, 18, 30, 28, PAL.shadow, 0.42);
+  } else {
+    s.tri(32, 3, 7, 32, 32, 61, ramp[0]); s.tri(32, 3, 57, 32, 32, 61, ramp[1]);
+    s.tri(32, 9, 13, 32, 32, 54, ramp[2]); s.tri(32, 9, 51, 32, 32, 54, PAL.shadow, 0.35);
+  }
+  s.ring(32, 32, 20, ramp[4], 0.65);
+}
+function drawRune(s, id) {
+  if (id === 'rune.vitality') {
+    runeFrame(s, PAL.red, 'shield');
+    s.disc(25, 27, 8, PAL.red[3]); s.disc(39, 27, 8, PAL.red[3]); s.tri(18, 29, 46, 29, 32, 48, PAL.red[2]);
+    s.rect(29, 22, 6, 20, PAL.white[3]); s.rect(23, 29, 18, 6, PAL.white[3]); s.dot(27, 24, PAL.red[4]);
+  } else if (id === 'rune.coinMagnet') {
+    runeFrame(s, PAL.gold, 'hex');
+    s.rect(17, 17, 8, 24, PAL.red[2]); s.rect(39, 17, 8, 24, PAL.red[2]); s.rect(17, 36, 30, 10, PAL.red[2]);
+    s.rect(20, 18, 5, 9, PAL.white[2]); s.rect(39, 18, 5, 9, PAL.white[2]);
+    s.disc(32, 28, 8, PAL.gold[1]); s.disc(32, 28, 5, PAL.gold[3]); s.vline(32, 24, 32, PAL.brass[0]);
+  } else if (id === 'rune.fortune') {
+    runeFrame(s, PAL.green, 'diamond');
+    for (const [x, y] of [[25, 25], [39, 25], [25, 39], [39, 39]]) { s.disc(x, y, 7, PAL.green[2]); s.disc(x - 2, y - 2, 3, PAL.green[4]); }
+    s.disc(32, 32, 4, PAL.gold[3]); s.thickLine(33, 35, 40, 48, 3, PAL.moss[1]);
+  } else if (id === 'rune.paddleReach') {
+    runeFrame(s, PAL.steel, 'shield');
+    s.rect(27, 10, 10, 39, PAL.steel[1]); s.rect(29, 8, 6, 38, PAL.steel[4]); s.tri(27, 10, 32, 4, 37, 10, PAL.white[3]);
+    s.rect(19, 43, 26, 6, PAL.brass[2]); s.rect(27, 49, 10, 8, PAL.wood[2]);
+    for (const y of [16, 24, 32]) { s.hline(y, 17, 23, PAL.cyan[3]); s.hline(y, 41, 47, PAL.cyan[3]); }
+  } else if (id === 'rune.rallyHeat') {
+    runeFrame(s, PAL.fire, 'diamond');
+    s.tri(32, 9, 20, 31, 32, 52, PAL.fire[1]); s.tri(32, 9, 44, 31, 32, 52, PAL.fire[2]);
+    s.tri(32, 19, 25, 33, 32, 46, PAL.gold[2]); s.tri(32, 19, 39, 33, 32, 46, PAL.gold[3]);
+    s.tri(32, 28, 29, 36, 32, 42, PAL.white[3]); s.tri(32, 28, 35, 36, 32, 42, PAL.gold[4]);
+  } else {
+    runeFrame(s, PAL.purple, 'hex');
+    s.disc(32, 30, 12, PAL.purple[2]); s.orb(32, 29, 9, 9, PAL.purple); s.eye(28, 28, 2); s.eye(36, 28, 2);
+    s.rect(29, 17, 6, 7, PAL.moss[2]); s.ellipse(25, 17, 6, 3, PAL.green[3]);
+    s.ring(32, 31, 17, PAL.cyan[3], 0.85); s.line(44, 19, 48, 14, PAL.cyan[4]); s.line(48, 14, 52, 19, PAL.cyan[4]);
+  }
+  s.outline(PAL.ink);
+}
+for (const id of ['rune.vitality', 'rune.coinMagnet', 'rune.fortune', 'rune.paddleReach', 'rune.rallyHeat', 'rune.petCooldown']) {
+  addSprite(id, (s) => drawRune(s, id));
+}
+
+function drawCoinIcon(s) {
+  const cx = 32;
+  const cy = 34;
+  s.groundShadow(cx, cy + 14, 12, 4, 0.28);
+  s.disc(cx, cy, 17, PAL.brass[0]);
+  s.disc(cx, cy, 16, PAL.brass[1]);
+  s.ring(cx, cy, 16, PAL.brass[3], 0.55);
+  s.disc(cx, cy, 15, PAL.gold[0]);
+  s.disc(cx - 1, cy - 1, 13, PAL.gold[1]);
+  s.disc(cx - 1, cy - 1, 11, PAL.gold[2]);
+  s.disc(cx - 2, cy - 2, 8, PAL.gold[3]);
+  s.ring(cx, cy, 10, PAL.brass[2], 0.8);
+  s.ring(cx, cy, 7, PAL.gold[0], 0.35);
+  s.gem(cx, cy, 5, PAL.cyan);
+  s.ellipse(cx - 5, cy - 5, 4, 3, PAL.white[4], 0.85);
+  s.dot(cx - 4, cy - 4, PAL.gold[4], 0.45);
+  for (const [dx, dy] of [[0, -12], [10, 0], [0, 10], [-10, 0]]) s.dot(cx + dx, cy + dy, PAL.gold[4], 0.55);
+}
 function drawUiIcon(s, id, ramp) {
+  if (id === 'ui.coin') {
+    drawCoinIcon(s);
+    return;
+  }
   s.disc(32, 32, 28, PAL.wood[0]); s.disc(32, 32, 25, PAL.brown[1]); s.disc(32, 32, 22, PAL.shadow, 0.45); s.ring(32, 32, 24, PAL.brass[1], 0.85);
   if (id === 'ui.crest') {
     s.rect(22, 18, 20, 28, PAL.bone[2]); s.rect(24, 20, 16, 24, PAL.bone[3]); s.vline(32, 18, 46, PAL.brass[2]);
@@ -476,8 +587,6 @@ function drawUiIcon(s, id, ramp) {
     s.rect(20, 18, 24, 30, PAL.bone[2]); for (const y of [26, 34, 42]) s.hline(y, 24, 40, PAL.ink, 0.55); s.rect(36, 22, 8, 4, PAL.gold[2]); s.rect(36, 30, 8, 4, PAL.gold[1]); s.rect(36, 38, 8, 4, PAL.gold[1]);
   } else if (id === 'ui.menu.trophy') {
     s.rect(24, 28, 16, 14, PAL.gold[1]); s.tri(24, 28, 32, 16, 40, 28, PAL.gold[2]); s.rect(28, 36, 8, 6, PAL.brass[1]); s.tri(18, 20, 22, 12, 26, 20, PAL.gold[2]); s.tri(38, 20, 42, 12, 46, 20, PAL.gold[2]);
-  } else if (id === 'ui.coin') {
-    s.disc(32, 32, 14, PAL.gold[1]); s.disc(32, 32, 11, PAL.gold[2]); s.disc(32, 32, 8, PAL.gold[0]); s.ring(32, 32, 11, PAL.brass[2], 0.8); s.rect(26, 30, 12, 2, PAL.brass[3]); s.rect(28, 34, 8, 2, PAL.brass[3]); s.dot(28, 28, PAL.white[3]);
   } else if (id === 'ui.category.paddle') {
     s.rect(29, 14, 6, 34, PAL.steel[2]); s.tri(29, 14, 32, 6, 35, 14, PAL.steel[3]); s.rect(24, 36, 16, 4, PAL.brass[1]); s.rect(27, 40, 10, 3, PAL.wood[1]);
   } else if (id === 'ui.category.ball') {
@@ -494,7 +603,168 @@ for (const [id, ramp] of [
   ['ui.crest', PAL.gold], ['ui.menu.standard', PAL.steel], ['ui.menu.daily', PAL.cyan], ['ui.menu.shop', PAL.fire],
   ['ui.menu.board', PAL.blue], ['ui.menu.trophy', PAL.gold], ['ui.coin', PAL.gold], ['ui.category.paddle', PAL.steel],
   ['ui.category.ball', PAL.pink], ['ui.category.court', PAL.green], ['ui.category.familiar', PAL.purple], ['ui.category.upgrade', PAL.fire],
-]) addSprite(id, (s) => { drawUiIcon(s, id, ramp); s.outline(PAL.ink); });
+]) addSpriteFromLora(id, (s) => { drawUiIcon(s, id, ramp); s.outline(PAL.ink); }, id === 'ui.crest' ? 0.88 : 0.84);
+
+// ===========================================================================
+// COURT PREVIEWS — mini-scene icons for armory list + detail panel.
+// ===========================================================================
+const COURT_BG = {
+  midnight: '#1a1520', synthwave: '#0d1a12', terminal: '#1a1408', sunset: '#1e0a0a', deep: '#0a0f1a',
+  frost: '#102536', fungal: '#17251a', celestial: '#10152f', crypt: '#201c20',
+  garnet: '#1a0a12', wick: '#18120a', moor: '#101820', rust: '#1a140e', thorn: '#0f1a0c',
+  ink: '#0a0c18', verdict: '#141018', ash: '#181614', storm: '#0c1428',
+};
+
+function courtBackdrop(s, id, f = 0, n = 1) {
+  const bg = COURT_BG[id] ?? '#141018';
+  s.rect(0, 0, CELL, CELL, bg);
+  s.rect(0, 0, CELL, 28, PAL.shadow, 0.35);
+  const accent = id === 'sunset' || id === 'ash' || id === 'garnet' ? PAL.ember : id === 'frost' || id === 'deep' || id === 'storm' ? PAL.cyan : id === 'synthwave' || id === 'fungal' || id === 'thorn' ? PAL.green : id === 'celestial' || id === 'verdict' ? PAL.gold : PAL.brass;
+  for (let i = -3; i <= 3; i += 1) {
+    s.line(32 + i * 5, 38, 32 + i * 10, 62, accent[1], 0.12 + Math.abs(i) * 0.02);
+  }
+  s.vline(32, 34, 62, accent[2], 0.35);
+  s.hline(48, 8, 56, accent[3], 0.45);
+  if (f > 0) {
+    const pulse = 0.5 + 0.5 * Math.sin((f / n) * Math.PI * 2);
+    s.glow(32, 44, 10 + pulse * 4, accent[3], 0.08 * pulse);
+  }
+}
+
+function drawCourtPreview(s, id, f = 0, n = 1) {
+  courtBackdrop(s, id, f, n);
+  const pulse = f > 0 ? 0.5 + 0.5 * Math.sin((f / n) * Math.PI * 2) : 0.65;
+
+  if (id === 'midnight') {
+    s.rect(14, 10, 36, 24, PAL.brown[1]); s.rect(16, 12, 32, 20, PAL.brown[2]);
+    s.tri(32, 4, 14, 12, 50, 12, PAL.brown[0]); s.tri(32, 8, 18, 12, 46, 12, PAL.brown[3]);
+    s.rect(28, 16, 8, 14, PAL.shadow, 0.75);
+    for (const [x, y] of [[10, 30], [54, 30]]) {
+      s.rect(x - 2, y, 4, 10, PAL.wood[0]); s.disc(x, y - 2, 4, PAL.fire[2]); s.disc(x, y - 4, 2, PAL.gold[4], 0.85);
+      s.glow(x, y - 2, 7, PAL.fire[3], 0.25);
+    }
+  } else if (id === 'synthwave') {
+    for (const [x, y, ch] of [[18, 42, '◊'], [32, 36, '☽'], [46, 44, '✦'], [24, 50, '⌁'], [40, 52, '☉']]) {
+      s.glow(x, y, 6, PAL.green[3], 0.35 * pulse);
+      s.disc(x, y, 2, PAL.green[4], 0.85);
+      s.line(x - 3, y + 3, x + 3, y - 3, PAL.green[3], 0.75);
+      s.line(x - 3, y - 3, x + 3, y + 3, PAL.green[3], 0.75);
+      if (ch === '☽') s.tri(x, y - 4, x - 3, y + 2, x + 1, y + 2, PAL.green[4]);
+    }
+    s.hline(14, 16, 48, PAL.green[2], 0.55); s.hline(18, 20, 44, PAL.green[3], 0.45);
+  } else if (id === 'terminal') {
+    for (const x of [10, 22, 34, 46, 54]) {
+      const len = 8 + (x % 3) * 4;
+      s.tri(x, 6, x - 4, 6 + len, x + 4, 6 + len, PAL.brown[2]);
+      s.tri(x + 1, 8, x - 2, 6 + len - 2, x + 3, 6 + len - 2, PAL.bone[1], 0.55);
+      s.dot(x, 6 + len, PAL.gold[3], 0.75);
+    }
+    s.glow(32, 18, 12, PAL.gold[2], 0.18);
+    for (const [x, y] of [[20, 46], [44, 50]]) { s.disc(x, y, 2, PAL.gold[3]); s.dot(x, y - 1, PAL.gold[4]); }
+  } else if (id === 'sunset') {
+    for (let x = 8; x < 56; x += 8) {
+      s.line(x, 40 + (x % 5), x + 3, 52, PAL.ember[0], 0.85);
+      s.line(x + 1, 42, x + 4, 54, PAL.fire[2], 0.55 + pulse * 0.25);
+    }
+    s.rect(20, 46, 24, 6, PAL.fire[1]); s.rect(22, 48, 20, 3, PAL.fire[3], 0.75 + pulse * 0.2);
+    s.glow(32, 50, 10 + pulse * 4, PAL.fire[3], 0.35);
+    for (const [x, y] of [[14, 52], [50, 50]]) s.disc(x, y, 2, PAL.gold[3], 0.85);
+  } else if (id === 'deep') {
+    s.rect(6, 34, 52, 24, PAL.blue[0]); s.rect(8, 36, 48, 20, PAL.blue[1], 0.85);
+    for (let r = 4; r <= 14; r += 3) s.ring(32, 48, r + (f % 3), PAL.cyan[2], 0.25 + (14 - r) * 0.04);
+    s.disc(32, 48, 3, PAL.cyan[3], 0.55 + pulse * 0.2);
+    s.hline(48 + Math.round(pulse * 4), 14, 54, PAL.cyan[4], 0.65);
+    for (const [x, y] of [[16, 44], [48, 42]]) s.disc(x, y, 1.5, PAL.cyan[4], 0.75);
+  } else if (id === 'frost') {
+    for (const [x, len] of [[12, 16], [22, 22], [32, 26], [42, 20], [52, 14]]) {
+      s.tri(x, 6, x - 3, 6 + len, x + 3, 6 + len, PAL.cyan[2]);
+      s.vline(x, 8, 6 + len - 2, PAL.white[3], 0.55);
+      s.dot(x - 1, 8, PAL.white[4], 0.85);
+    }
+    s.hline(10, 10, 54, PAL.cyan[1], 0.35);
+    for (const [x, y] of [[18, 50], [46, 48]]) s.disc(x, y, 2, PAL.white[3], 0.75);
+  } else if (id === 'fungal') {
+    for (const [x, y, cap, stem] of [[16, 44, PAL.purple, PAL.bone], [32, 40, PAL.pink, PAL.bone], [48, 46, PAL.green, PAL.bone], [24, 52, PAL.purple, PAL.bone], [40, 54, PAL.pink, PAL.bone]]) {
+      s.rect(x - 2, y, 4, 8, stem[1]); s.ellipse(x, y - 2, 7, 5, cap[2]); s.dot(x - 2, y - 3, PAL.white[3], 0.75);
+      s.disc(x + 3, y - 6, 1, PAL.green[4], 0.65);
+    }
+    s.glow(32, 46, 14, PAL.purple[2], 0.12);
+  } else if (id === 'celestial') {
+    s.disc(46, 16, 8, PAL.gold[1], 0.35); s.disc(46, 16, 5, PAL.gold[3], 0.85); s.disc(49, 14, 4, PAL.gold[2], 0.45);
+    for (const [x, y, big] of [[14, 14, true], [24, 24, false], [36, 12, false], [18, 34, false], [52, 30, false], [28, 46, false], [44, 44, true]]) {
+      if (big) { s.rect(x - 4, y - 1, 8, 2, PAL.gold[3]); s.rect(x - 1, y - 4, 2, 8, PAL.gold[3]); s.ring(x, y, 6, PAL.gold[2], 0.25); }
+      else { s.dot(x, y, PAL.gold[4]); s.dot(x + 1, y, PAL.white[3], 0.65); }
+    }
+  } else if (id === 'crypt') {
+    s.disc(32, 34, 11, PAL.bone[1]); s.disc(32, 34, 9, PAL.bone[2]);
+    s.rect(26, 30, 12, 10, PAL.bone[2]); s.rect(28, 32, 3, 3, PAL.shadow); s.rect(37, 32, 3, 3, PAL.shadow);
+    s.rect(30, 40, 4, 3, PAL.shadow); for (let i = 0; i < 4; i += 1) s.dot(27 + i * 2, 41, PAL.ink);
+    s.rect(18, 48, 28, 4, PAL.bone[0]); s.rect(44, 44, 4, 12, PAL.bone[1]); s.rect(16, 44, 4, 12, PAL.bone[1]);
+    for (const [x, y] of [[12, 52], [52, 50]]) { s.disc(x, y, 3, PAL.bone[2]); s.dot(x - 1, y - 1, PAL.bone[3]); }
+  } else if (id === 'garnet') {
+    s.rect(10, 18, 44, 8, PAL.iron[1]); for (let i = 0; i < 5; i += 1) { s.line(12 + i * 9, 18, 10 + i * 9, 8, PAL.steel[2], 0.75); s.disc(10 + i * 9, 7, 2, PAL.iron[3]); }
+    s.gem(24, 46, 6, PAL.red); s.gem(38, 44, 5, PAL.pink); s.gem(32, 52, 4, PAL.gold);
+    s.line(14, 50, 22, 42, PAL.brass[2], 0.65); s.line(50, 48, 42, 40, PAL.brass[2], 0.65);
+  } else if (id === 'wick') {
+    for (const [x, h] of [[16, 18], [26, 22], [36, 16], [46, 20]]) {
+      s.rect(x - 2, 52 - h, 4, h, PAL.bone[1]); s.disc(x, 52 - h - 2, 3, PAL.gold[2]); s.disc(x, 52 - h - 3, 1.5, PAL.gold[4], 0.85);
+      s.glow(x, 52 - h - 2, 5, PAL.amber[3], 0.2 + pulse * 0.15);
+      for (let d = 0; d < 4; d += 1) s.dot(x + (d % 2), 54 - d, PAL.amber[2], 0.65);
+    }
+    s.hline(12, 12, 52, PAL.brass[1], 0.45);
+  } else if (id === 'moor') {
+    s.rect(0, 18, CELL, 16, PAL.blue[0], 0.45);
+    for (const x of [8, 18, 28, 38, 48, 56]) {
+      s.line(x, 52, x + (x % 3 === 0 ? -2 : 2), 34, PAL.moss[1], 0.85);
+      s.tri(x - 2, 34, x, 28, x + 2, 34, PAL.green[2], 0.65);
+    }
+    s.disc(20, 26, 5, PAL.steel[2], 0.25); s.disc(44, 24, 6, PAL.steel[2], 0.22);
+    s.hline(22, 10, 42, PAL.cyan[1], 0.35);
+  } else if (id === 'rust') {
+    s.rect(12, 14, 40, 34, PAL.iron[0]); for (let row = 0; row < 5; row += 1) for (let col = 0; col < 4; col += 1) {
+      const gx = 16 + col * 10, gy = 18 + row * 6;
+      s.rect(gx, gy, 8, 4, PAL.iron[1]); s.hline(gy + 1, gx + 1, gx + 6, PAL.ember[2], 0.55);
+      if ((row + col) % 2 === 0) s.dot(gx + 4, gy + 2, PAL.ember[3], 0.65);
+    }
+    s.line(14, 48, 50, 16, PAL.ember[1], 0.45); s.line(50, 48, 14, 16, PAL.ember[1], 0.45);
+  } else if (id === 'thorn') {
+    s.tri(32, 8, 12, 58, 52, 58, PAL.green[0], 0.85);
+    s.tri(32, 14, 18, 56, 46, 56, PAL.green[1], 0.75);
+    for (const [x, y, sdy] of [[16, 30, -4], [48, 32, 4], [24, 44, -3], [40, 46, 3], [32, 24, 0]]) {
+      s.tri(x, y, x + sdy, y - 8, x + sdy * 2, y, PAL.moss[2]);
+      s.dot(x + sdy, y - 8, PAL.green[4]);
+    }
+    s.glow(32, 40, 10, PAL.green[3], 0.15);
+  } else if (id === 'ink') {
+    s.ellipse(32, 50, 22, 8, PAL.night[0]); s.ellipse(32, 50, 18, 6, PAL.purple[0], 0.85);
+    s.ring(32, 50, 10 + (f % 2), PAL.purple[2], 0.25);
+    s.line(40, 12, 34, 34, PAL.bone[2], 0.85); s.tri(40, 12, 44, 16, 38, 16, PAL.bone[3]);
+    s.disc(36, 30, 2, PAL.night[1]); s.dot(28, 48, PAL.purple[3], 0.65);
+  } else if (id === 'verdict') {
+    s.rect(30, 10, 4, 28, PAL.brass[1]); s.rect(16, 16, 32, 4, PAL.brass[2]);
+    s.line(20, 16, 14, 28, PAL.brass[1], 0.85); s.line(44, 16, 50, 28, PAL.brass[1], 0.85);
+    s.disc(14, 30, 7, PAL.gold[1]); s.disc(50, 30, 7, PAL.gold[1]); s.disc(14, 30, 5, PAL.gold[3]); s.disc(50, 30, 5, PAL.gold[3]);
+    s.tri(32, 38, 28, 48, 36, 48, PAL.brass[0]); s.gem(32, 22, 3, PAL.gold);
+  } else if (id === 'ash') {
+    s.tri(32, 10, 20, 54, 44, 54, PAL.bone[0], 0.75); s.rect(30, 18, 4, 28, PAL.bone[1]); s.rect(22, 30, 20, 4, PAL.bone[1]);
+    for (const [x, y] of [[14, 48], [24, 52], [40, 50], [50, 46]]) { s.disc(x, y, 2, PAL.ember[2], 0.65 + pulse * 0.2); s.dot(x, y - 1, PAL.gold[4], 0.75); }
+    s.rect(0, 56, CELL, 8, PAL.iron[0], 0.35);
+  } else if (id === 'storm') {
+    s.tri(32, 8, 22, 30, 42, 30, PAL.gold[3], 0.85); s.tri(32, 30, 18, 54, 46, 54, PAL.cyan[2], 0.75);
+    s.thickLine(32, 30, 26, 48, 2, PAL.white[3], 0.85); s.thickLine(32, 30, 38, 46, 2, PAL.cyan[4], 0.75);
+    s.glow(32, 28, 12 + pulse * 6, PAL.cyan[3], 0.35);
+    for (const [x, y] of [[12, 18], [52, 22]]) s.line(x, y, x + 4, y + 8, PAL.cyan[3], 0.55);
+  }
+  s.outline(PAL.ink);
+}
+
+const COURT_PREVIEW_IDS = [
+  'midnight', 'synthwave', 'terminal', 'sunset', 'deep', 'frost', 'fungal', 'celestial', 'crypt',
+  'garnet', 'wick', 'moor', 'rust', 'thorn', 'ink', 'verdict', 'ash', 'storm',
+];
+for (const id of COURT_PREVIEW_IDS) {
+  addSpriteFromLora(`court.${id}`, (s) => drawCourtPreview(s, id), 0.92);
+}
 
 // ---------------------------------------------------------------------------
 // PNG ENCODE + WRITE

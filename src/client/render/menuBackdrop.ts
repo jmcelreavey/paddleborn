@@ -1,12 +1,27 @@
 import type Phaser from 'phaser';
 
 /** Full-screen atmospheric backdrop for menu / draft / result scenes. */
+export const MENU_BACKDROP_TEXTURES = ['dungeon-hall', 'dungeon-hall_alt', 'quiet-court'] as const;
+
+export type MenuBackdropTexture = (typeof MENU_BACKDROP_TEXTURES)[number];
+
+export function getMenuBackdropKey(scene: Phaser.Scene): MenuBackdropTexture | undefined {
+  return MENU_BACKDROP_TEXTURES.find((candidate) => scene.textures.exists(candidate));
+}
+
+/** True when a cached JPG backdrop was loaded in Preloader (not the procedural fallback). */
+export function hasMenuBackdropImage(scene: Phaser.Scene): boolean {
+  return getMenuBackdropKey(scene) !== undefined;
+}
+
+/** Cover-fit photo backdrop + legibility scrim. Reuses cached textures from Preloader. */
 export function addMenuBackdrop(scene: Phaser.Scene, depth = -10) {
-  if (scene.textures.exists('dungeon-hall')) {
+  const key = getMenuBackdropKey(scene);
+  if (key) {
     const width = scene.scale.width;
     const height = scene.scale.height;
-    const image = scene.add.image(width / 2, height / 2, 'dungeon-hall').setDepth(depth);
-    const source = scene.textures.get('dungeon-hall').getSourceImage();
+    const image = scene.add.image(width / 2, height / 2, key).setDepth(depth);
+    const source = scene.textures.get(key).getSourceImage();
     const scale = Math.max(width / source.width, height / source.height);
     image.setScale(scale);
 
@@ -24,6 +39,9 @@ export function addMenuBackdrop(scene: Phaser.Scene, depth = -10) {
   drawMenuBackdrop(g, scene.scale.width, scene.scale.height);
   return g;
 }
+
+/** Alias for addMenuBackdrop — shared scene background entry point. */
+export const addSceneBackground = addMenuBackdrop;
 
 export function drawMenuBackdrop(g: Phaser.GameObjects.Graphics, width: number, height: number) {
   const cx = width / 2;

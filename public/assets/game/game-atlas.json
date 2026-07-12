@@ -6400,7 +6400,7 @@
         "h": 64
       }
     },
-    "ui.crest": {
+    "rune.vitality": {
       "frame": {
         "x": 256,
         "y": 2560,
@@ -6420,7 +6420,7 @@
         "h": 64
       }
     },
-    "ui.menu.standard": {
+    "rune.coinMagnet": {
       "frame": {
         "x": 320,
         "y": 2560,
@@ -6440,7 +6440,7 @@
         "h": 64
       }
     },
-    "ui.menu.daily": {
+    "rune.fortune": {
       "frame": {
         "x": 384,
         "y": 2560,
@@ -6460,7 +6460,7 @@
         "h": 64
       }
     },
-    "ui.menu.shop": {
+    "rune.paddleReach": {
       "frame": {
         "x": 448,
         "y": 2560,
@@ -6480,7 +6480,7 @@
         "h": 64
       }
     },
-    "ui.menu.board": {
+    "rune.rallyHeat": {
       "frame": {
         "x": 0,
         "y": 2624,
@@ -6500,7 +6500,7 @@
         "h": 64
       }
     },
-    "ui.menu.trophy": {
+    "rune.petCooldown": {
       "frame": {
         "x": 64,
         "y": 2624,
@@ -6520,7 +6520,7 @@
         "h": 64
       }
     },
-    "ui.coin": {
+    "ui.crest": {
       "frame": {
         "x": 128,
         "y": 2624,
@@ -6540,7 +6540,7 @@
         "h": 64
       }
     },
-    "ui.category.paddle": {
+    "ui.menu.standard": {
       "frame": {
         "x": 192,
         "y": 2624,
@@ -6560,7 +6560,7 @@
         "h": 64
       }
     },
-    "ui.category.ball": {
+    "ui.menu.daily": {
       "frame": {
         "x": 256,
         "y": 2624,
@@ -6580,7 +6580,7 @@
         "h": 64
       }
     },
-    "ui.category.court": {
+    "ui.menu.shop": {
       "frame": {
         "x": 320,
         "y": 2624,
@@ -6600,7 +6600,7 @@
         "h": 64
       }
     },
-    "ui.category.familiar": {
+    "ui.menu.board": {
       "frame": {
         "x": 384,
         "y": 2624,
@@ -6620,10 +6620,490 @@
         "h": 64
       }
     },
-    "ui.category.upgrade": {
+    "ui.menu.trophy": {
       "frame": {
         "x": 448,
         "y": 2624,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "ui.coin": {
+      "frame": {
+        "x": 0,
+        "y": 2688,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "ui.category.paddle": {
+      "frame": {
+        "x": 64,
+        "y": 2688,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "ui.category.ball": {
+      "frame": {
+        "x": 128,
+        "y": 2688,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "ui.category.court": {
+      "frame": {
+        "x": 192,
+        "y": 2688,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "ui.category.familiar": {
+      "frame": {
+        "x": 256,
+        "y": 2688,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "ui.category.upgrade": {
+      "frame": {
+        "x": 320,
+        "y": 2688,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "court.midnight": {
+      "frame": {
+        "x": 384,
+        "y": 2688,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "court.synthwave": {
+      "frame": {
+        "x": 448,
+        "y": 2688,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "court.terminal": {
+      "frame": {
+        "x": 0,
+        "y": 2752,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "court.sunset": {
+      "frame": {
+        "x": 64,
+        "y": 2752,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "court.deep": {
+      "frame": {
+        "x": 128,
+        "y": 2752,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "court.frost": {
+      "frame": {
+        "x": 192,
+        "y": 2752,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "court.fungal": {
+      "frame": {
+        "x": 256,
+        "y": 2752,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "court.celestial": {
+      "frame": {
+        "x": 320,
+        "y": 2752,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "court.crypt": {
+      "frame": {
+        "x": 384,
+        "y": 2752,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "court.garnet": {
+      "frame": {
+        "x": 448,
+        "y": 2752,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "court.wick": {
+      "frame": {
+        "x": 0,
+        "y": 2816,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "court.moor": {
+      "frame": {
+        "x": 64,
+        "y": 2816,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "court.rust": {
+      "frame": {
+        "x": 128,
+        "y": 2816,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "court.thorn": {
+      "frame": {
+        "x": 192,
+        "y": 2816,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "court.ink": {
+      "frame": {
+        "x": 256,
+        "y": 2816,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "court.verdict": {
+      "frame": {
+        "x": 320,
+        "y": 2816,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "court.ash": {
+      "frame": {
+        "x": 384,
+        "y": 2816,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "court.storm": {
+      "frame": {
+        "x": 448,
+        "y": 2816,
         "w": 64,
         "h": 64
       },
@@ -6648,7 +7128,7 @@
     "format": "RGBA8888",
     "size": {
       "w": 512,
-      "h": 2688
+      "h": 2880
     },
     "scale": "1"
   }

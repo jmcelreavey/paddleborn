@@ -2,7 +2,7 @@ import { Scene } from 'phaser';
 import * as Phaser from 'phaser';
 import { view } from '../layout';
 import { addPaddlebornLogo } from '../render/brand';
-import { addMenuBackdrop } from '../render/menuBackdrop';
+import { addMenuBackdrop, MENU_BACKDROP_TEXTURES } from '../render/menuBackdrop';
 import { addUiText } from '../render/typography';
 import { sharpenSceneText } from '../render/theme';
 import { registerKenneyFx } from '../fx/kenneyFx';
@@ -16,8 +16,9 @@ export class Preloader extends Scene {
 
   preload() {
     this.load.once('loaderror', () => { this.loadFailed = true; });
-    this.load.image('dungeon-hall', 'assets/backgrounds/dungeon-hall.jpg');
-    this.load.image('quiet-court', 'assets/backgrounds/quiet-court.jpg');
+    for (const name of MENU_BACKDROP_TEXTURES) {
+      this.load.image(name, `assets/backgrounds/${name}.jpg`);
+    }
     for (const name of ['iron-sword', 'mithril', 'battle-axe', 'war-hammer', 'arcane-staff', 'gold-sword']) {
       this.load.image(`armory.${name}`, `assets/armory/${name}.png`);
     }

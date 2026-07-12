@@ -1,0 +1,198 @@
+import { Scene } from 'phaser';
+import type Phaser from 'phaser';
+import { ACHIEVEMENTS, type AchievementDef } from '../../shared/achievements';
+import { gameState } from '../state';
+import { applyMenuCamera, bookLayout, type BookLayout, view } from '../layout';
+import { addUiText, fitUiTextWidth } from '../render/typography';
+import { addMenuBackdrop } from '../render/menuBackdrop';
+import { addBookButton, addBookPage, addBookSpread, BOOK, sharpenSceneText, UI } from '../render/theme';
+import { gameAudio } from '../audio';
+
+const DESKTOP_LEFT_PAGE_CX = 217;
+const DESKTOP_RIGHT_PAGE_CX = 573;
+const DESKTOP_COLS_PER_PAGE = 4;
+const DESKTOP_COL_GAP = 72;
+const DESKTOP_ROW_GAP = 68;
+const DESKTOP_ICON_SIZE = 40;
+const DESKTOP_GRID_TOP = 128;
+const DESKTOP_TITLE_Y = 72;
+
+export class TrophyScene extends Scene {
+  private vaultPage = 0;
+
+  constructor() {
+    super('TrophyScene');
+  }
+
+  create() {
+    this.vaultPage = 0;
+    const handleResize = () => {
+      if (this.sys.isActive()) this.render();
+    };
+    this.scale.on('resize', handleResize);
+    this.events.once('shutdown', () => this.scale.off('resize', handleResize));
+    this.render();
+  }
+
+  private render() {
+    this.tweens.killAll();
+    gameAudio.setMode('menu');
+    for (const child of [...this.children.list]) child.destroy();
+
+    const profile = gameState.profile;
+    const v = view(this);
+    const portrait = v.portrait;
+    applyMenuCamera(this);
+    addMenuBackdrop(this);
+    if (portrait) addBookPage(this, bookLayout(v));
+    else addBookSpread(this);
+
+    const unlocked = new Set(profile?.achievements ?? []);
+    if (portrait) this.renderPortraitVault(bookLayout(v), unlocked);
+    else this.renderDesktopVault(unlocked);
+    sharpenSceneText(this);
+  }
+
+  private renderDesktopVault(unlocked: Set<string>) {
+    addUiText(this, DESKTOP_LEFT_PAGE_CX, DESKTOP_TITLE_Y, 'RELIC', 'title', { color: BOOK.ink }).setOrigin(0.5).setDepth(3);
+    addUiText(this, DESKTOP_RIGHT_PAGE_CX, DESKTOP_TITLE_Y, 'VAULT', 'title', { color: BOOK.ink }).setOrigin(0.5).setDepth(3);
+    const splitAt = Math.ceil(ACHIEVEMENTS.length / 2);
+    this.renderAchievementGrid(
+      ACHIEVEMENTS.slice(0, splitAt),
+      DESKTOP_LEFT_PAGE_CX,
+      DESKTOP_GRID_TOP,
+      DESKTOP_COLS_PER_PAGE,
+      DESKTOP_COL_GAP,
+      DESKTOP_ROW_GAP,
+      DESKTOP_ICON_SIZE,
+      unlocked,
+    );
+    this.renderAchievementGrid(
+      ACHIEVEMENTS.slice(splitAt),
+      DESKTOP_RIGHT_PAGE_CX,
+      DESKTOP_GRID_TOP,
+      DESKTOP_COLS_PER_PAGE,
+      DESKTOP_COL_GAP,
+      DESKTOP_ROW_GAP,
+      DESKTOP_ICON_SIZE,
+      unlocked,
+    );
+    addBookButton(this, 400, 428, 'CLOSE THE BOOK', () => this.scene.start('HomeScene'), 220, 40);
+  }
+
+  private renderPortraitVault(layout: BookLayout, unlocked: Set<string>) {
+    const cols = 4;
+    const iconSize = 36;
+    const rowHeight = iconSize + 28;
+    const colGap = (layout.width - 56) / cols;
+    const gridTop = layout.top + 58;
+    const closeY = layout.top + layout.height - 28;
+    const navY = closeY - 46;
+    const gridBottom = navY - 18;
+    const rowsPerPage = Math.max(3, Math.floor((gridBottom - gridTop) / rowHeight));
+    const itemsPerPage = rowsPerPage * cols;
+    const pageCount = Math.max(1, Math.ceil(ACHIEVEMENTS.length / itemsPerPage));
+    this.vaultPage = Math.min(this.vaultPage, pageCount - 1);
+    const pageItems = ACHIEVEMENTS.slice(this.vaultPage * itemsPerPage, this.vaultPage * itemsPerPage + itemsPerPage);
+
+    addUiText(this, layout.centerX, layout.top + 24, 'RELIC VAULT', 'title', { color: BOOK.ink }).setOrigin(0.5).setDepth(3);
+    this.renderAchievementGrid(pageItems, layout.centerX, gridTop, cols, colGap, rowHeight, iconSize, unlocked);
+
+    if (pageCount > 1) {
+      addBookButton(this, layout.centerX - 96, navY, 'Prev', () => {
+        this.vaultPage = Math.max(0, this.vaultPage - 1);
+        this.render();
+      }, 88, 34, this.vaultPage === 0);
+      addUiText(this, layout.centerX, navY, `${this.vaultPage + 1}/${pageCount}`, 'caption', { color: UI.inkMuted }).setOrigin(0.5).setDepth(3);
+      addBookButton(this, layout.centerX + 96, navY, 'Next', () => {
+        this.vaultPage = Math.min(pageCount - 1, this.vaultPage + 1);
+        this.render();
+      }, 88, 34, this.vaultPage >= pageCount - 1);
+    }
+
+    addBookButton(this, layout.centerX, closeY, 'CLOSE THE BOOK', () => this.scene.start('HomeScene'), Math.min(220, layout.width - 80), 36);
+  }
+
+  private renderAchievementGrid(
+    achievements: AchievementDef[],
+    pageCenterX: number,
+    topY: number,
+    cols: number,
+    colGap: number,
+    rowGap: number,
+    iconSize: number,
+    unlocked: Set<string>,
+  ) {
+    const gridLeft = pageCenterX - ((cols - 1) * colGap) / 2;
+    const labelWidth = colGap - 10;
+    let col = 0;
+    let x = gridLeft;
+    let y = topY;
+    for (const achievement of achievements) {
+      const complete = unlocked.has(achievement.id);
+      const icon = this.add.image(x, y, 'game-atlas', achievement.iconAssetKey).setDepth(3).setInteractive({ useHandCursor: true });
+      this.bindAchievementIcon(icon, iconSize, () => this.showAchievement(achievement, complete));
+      if (!complete) icon.setTint(0x64748b).setAlpha(0.58);
+      fitUiTextWidth(
+        addUiText(this, x, y + iconSize / 2 + 8, achievement.name, 'micro', {
+          color: complete ? UI.ink : UI.inkMuted,
+          align: 'center',
+        }),
+        labelWidth,
+      ).setOrigin(0.5, 0).setDepth(3);
+      col += 1;
+      if (col >= cols) {
+        col = 0;
+        x = gridLeft;
+        y += rowGap;
+      } else {
+        x += colGap;
+      }
+    }
+  }
+
+  private bindAchievementIcon(icon: Phaser.GameObjects.Image, iconSize: number, onSelect: () => void) {
+    const hoverSize = Math.round(iconSize * 1.08);
+    const reset = () => {
+      icon.setScale(1);
+      icon.setDisplaySize(iconSize, iconSize);
+    };
+    const hover = () => icon.setDisplaySize(hoverSize, hoverSize);
+    icon.setOrigin(0.5);
+    reset();
+    icon.on('pointerover', hover);
+    icon.on('pointerout', reset);
+    icon.on('pointerup', reset);
+    icon.on('pointerupoutside', reset);
+    icon.on('pointerdown', () => {
+      reset();
+      onSelect();
+    });
+  }
+
+  private showAchievement(achievement: AchievementDef, complete: boolean) {
+    const { cx, cy, width, height } = view(this);
+    const overlay = this.add.container(cx, cy).setDepth(20);
+    const shade = this.add.rectangle(0, 0, width + 8, height + 8, 0x05060a, 0.72).setInteractive();
+    const panelW = Math.min(560, width - 24);
+    const card = this.add.graphics();
+    card.fillStyle(0x000000, 0.12);
+    card.fillRoundedRect(-panelW / 2 + 2, -125 + 3, panelW, 250, 12);
+    card.fillStyle(BOOK.parchment, 1);
+    card.fillRoundedRect(-panelW / 2, -125, panelW, 250, 12);
+    card.lineStyle(2, complete ? BOOK.brass : 0x64748b, 1);
+    card.strokeRoundedRect(-panelW / 2, -125, panelW, 250, 12);
+    const icon = this.add.image(-218, -54, 'game-atlas', achievement.iconAssetKey).setDisplaySize(80, 80);
+    if (!complete) icon.setTint(0x64748b);
+    const status = addUiText(this, -160, -86, complete ? 'UNLOCKED' : 'LOCKED', 'caption', { fontStyle: 'bold', color: complete ? UI.success : UI.accent });
+    const name = addUiText(this, -160, -57, achievement.name.toUpperCase(), 'title', { color: BOOK.ink, fontSize: '22px', maxWidth: panelW - 180 });
+    const category = addUiText(this, -160, -25, achievement.category.toUpperCase(), 'micro', { color: UI.accent, maxWidth: panelW - 180 });
+    const description = addUiText(this, 0, 40, achievement.desc, 'body', { color: BOOK.ink, align: 'center', maxWidth: panelW - 48 }).setOrigin(0.5);
+    const close = this.add.rectangle(0, 92, 170, 38, BOOK.parchmentLight).setStrokeStyle(2, BOOK.brass).setInteractive({ useHandCursor: true });
+    const closeText = addUiText(this, 0, 92, 'CLOSE', 'caption', { fontStyle: 'bold', color: BOOK.ink }).setOrigin(0.5);
+    overlay.add([shade, card, icon, status, name, category, description, close, closeText]);
+    close.on('pointerdown', () => overlay.destroy(true));
+    shade.on('pointerdown', () => overlay.destroy(true));
+    sharpenSceneText(this);
+  }
+}

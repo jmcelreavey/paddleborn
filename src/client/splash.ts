@@ -9,7 +9,7 @@ startButton.addEventListener('click', (e) => {
 const titleElement = document.getElementById('title') as HTMLHeadingElement;
 
 function init() {
-  titleElement.textContent = `Paddleborn, ${context.username ?? 'player'}`;
+  titleElement.textContent = context.username ? `Paddleborn, ${context.username}` : 'Paddleborn';
 }
 
 init();

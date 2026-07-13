@@ -5,13 +5,18 @@
 import { readFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
 
-/** Corner-connected near-black → transparent. Safe for dark metal after knockout
- *  because isBadLoraPng only rejects full-canvas black plates. */
-export function knockoutNearBlackBackground(png, threshold = 18) {
+/**
+ * Full-edge flood-fill of near-black → transparent, then fringe erode.
+ * Corner-only flood left enclosed black plates under shields/weapons;
+ * seeding every edge pixel + a higher threshold clears solid AI backdrops.
+ * Fringe pass eats soft dark halos without eating interior metal (only
+ * near-black pixels that already touch transparency).
+ */
+export function knockoutNearBlackBackground(png, threshold = 36) {
   const { width: w, height: h, data } = png;
-  const isBg = (pi) => {
+  const isBg = (pi, thr = threshold) => {
     if (data[pi + 3] < 8) return true;
-    return data[pi] <= threshold && data[pi + 1] <= threshold && data[pi + 2] <= threshold;
+    return data[pi] <= thr && data[pi + 1] <= thr && data[pi + 2] <= thr;
   };
 
   const visited = new Uint8Array(w * h);
@@ -25,17 +30,12 @@ export function knockoutNearBlackBackground(png, threshold = 18) {
     stack.push(x, y);
   };
 
-  pushSeed(0, 0);
-  pushSeed(w - 1, 0);
-  pushSeed(0, h - 1);
-  pushSeed(w - 1, h - 1);
-  const stepX = Math.max(1, Math.floor(w / 32));
-  const stepY = Math.max(1, Math.floor(h / 32));
-  for (let x = 0; x < w; x += stepX) {
+  // Seed every edge pixel — not just corners / stepped samples.
+  for (let x = 0; x < w; x += 1) {
     pushSeed(x, 0);
     pushSeed(x, h - 1);
   }
-  for (let y = 0; y < h; y += stepY) {
+  for (let y = 0; y < h; y += 1) {
     pushSeed(0, y);
     pushSeed(w - 1, y);
   }
@@ -52,6 +52,39 @@ export function knockoutNearBlackBackground(png, threshold = 18) {
     data[pi + 3] = 0;
     stack.push(x + 1, y, x - 1, y, x, y + 1, x, y - 1);
   }
+
+  // Erode soft near-black fringes adjacent to already-transparent pixels.
+  const fringeThr = Math.max(threshold + 12, 48);
+  for (let pass = 0; pass < 3; pass += 1) {
+    const kill = [];
+    for (let y = 0; y < h; y += 1) {
+      for (let x = 0; x < w; x += 1) {
+        const idx = y * w + x;
+        const pi = idx << 2;
+        if (data[pi + 3] < 8) continue;
+        if (!isBg(pi, fringeThr)) continue;
+        let touchClear = false;
+        for (let dy = -1; dy <= 1 && !touchClear; dy += 1) {
+          for (let dx = -1; dx <= 1; dx += 1) {
+            if (dx === 0 && dy === 0) continue;
+            const nx = x + dx;
+            const ny = y + dy;
+            if (nx < 0 || ny < 0 || nx >= w || ny >= h) {
+              touchClear = true;
+              break;
+            }
+            if (data[((ny * w + nx) << 2) + 3] < 8) {
+              touchClear = true;
+              break;
+            }
+          }
+        }
+        if (touchClear) kill.push(pi);
+      }
+    }
+    for (const pi of kill) data[pi + 3] = 0;
+  }
+
   return png;
 }
 

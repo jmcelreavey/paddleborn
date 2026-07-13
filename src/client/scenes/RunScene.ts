@@ -20,6 +20,7 @@ import { BallTrailManager } from '../fx/ballTrails';
 import { OrbEffectManager } from '../fx/orbEffects';
 import { loopAtlasFrame, resolveAtlasFrame } from '../render/atlasFrame';
 import { FAMILIAR_ABILITY_FEEDBACK, type FamiliarAbilityId } from '../../shared/familiarAbilities';
+import { weaponKindForPaddleId, type WeaponKind } from '../../shared/weaponKinds';
 
 const ENEMY_PET_KEY = 'familiar.cindlet';
 const FAMILIAR_SPRITE_LIFT = 22;
@@ -329,7 +330,9 @@ export class RunScene extends Scene {
       }
       this.previousBallVx.set(ball, ball.vx);
     }
-    this.syncSprites(renderable.balls, this.ballSprites, () => loopAtlasFrame(this, renderable.ballSkin.assetKey, 120, 4), 32);
+    // Balls: static atlas frame (max=1). Many ball_*_1 AI plates were dual-subject storyboards
+    // (e.g. Dead Comet flipping 1↔2). Motion comes from trails + roam bob until coherent pairs exist.
+    this.syncSprites(renderable.balls, this.ballSprites, () => loopAtlasFrame(this, renderable.ballSkin.assetKey, 120, 1), 32);
     this.ballTrails.update(this.time.now, renderable.balls, this.ballSprites, renderable.ballSkin);
     this.animateCollectedCritters(this.runtime.engine.drainCritterCollections());
     // Pickups: static idle (max=1). AI idle_1 plates were 2-panel storyboards and flickered.
@@ -486,14 +489,7 @@ export class RunScene extends Scene {
     const py = this.playerSprite.y;
     if (!playKenneyFx(this, 'strike', px, py, 80)) this.playEffect('effect.contact', px, py, 36);
     this.strikeTimers.push(this.time.delayedCall(frameMs, () => this.playerSprite.setFrame(resolveAtlasFrame(this, follow))));
-    if (id === 'aegis') this.tweens.add({ targets: this, weaponKick: 18, yoyo: true, duration: 80, ease: 'Back.easeOut' });
-    else if (id === 'lance') this.tweens.add({ targets: this, weaponKick: 24, yoyo: true, duration: 70, ease: 'Cubic.easeOut' });
-    else if (id === 'matrix') { this.playerSprite.setAngle(-8); this.tweens.add({ targets: this.playerSprite, angle: 18, yoyo: true, duration: 90, ease: 'Sine.easeOut' }); }
-    else if (id === 'royal') this.tweens.add({ targets: this.playerSprite, alpha: 0.45, angle: 8, yoyo: true, repeat: 1, duration: 45, ease: 'Sine.easeInOut' });
-    else if (id === 'inferno') { this.playerSprite.setAngle(-20); this.tweens.add({ targets: this.playerSprite, angle: 28, yoyo: true, duration: 90, ease: 'Back.easeOut' }); }
-    else if (id === 'scythe') { this.playerSprite.setAngle(-24); this.tweens.add({ targets: this.playerSprite, angle: 32, yoyo: true, duration: 95, ease: 'Sine.easeOut' }); }
-    else if (id === 'twin') { this.playerSprite.setAngle(-12); this.tweens.add({ targets: this.playerSprite, angle: 12, yoyo: true, repeat: 1, duration: 35, ease: 'Sine.easeOut' }); }
-    else { this.playerSprite.setAngle(-14); this.tweens.add({ targets: this.playerSprite, angle: 20, yoyo: true, duration: 85, ease: 'Sine.easeOut' }); }
+    this.applyWeaponStrikeMotion(weaponKindForPaddleId(id));
     recoverFrames.forEach((frame, index) => {
       this.strikeTimers.push(this.time.delayedCall(frameMs * (2 + index), () => this.playerSprite.setFrame(resolveAtlasFrame(this, frame))));
     });
@@ -502,6 +498,74 @@ export class RunScene extends Scene {
       this.playerSprite.setFrame(resolveAtlasFrame(this, `${key}.idle`)).setAngle(0).setAlpha(1).setDisplaySize(WEAPON_DISPLAY_PX, WEAPON_DISPLAY_PX);
       this.weaponAnimating = false;
     }));
+  }
+
+  /** Per-family hit motion — daily paddles inherit their WEAPON_SKINS kind. */
+  private applyWeaponStrikeMotion(kind: WeaponKind) {
+    const spr = this.playerSprite;
+    if (kind === 'shield') {
+      this.tweens.add({ targets: this, weaponKick: 20, yoyo: true, duration: 85, ease: 'Back.easeOut' });
+      this.tweens.add({ targets: spr, scaleX: 1.12, scaleY: 0.92, yoyo: true, duration: 85, ease: 'Sine.easeOut' });
+      return;
+    }
+    if (kind === 'lance') {
+      this.tweens.add({ targets: this, weaponKick: 28, yoyo: true, duration: 70, ease: 'Cubic.easeOut' });
+      spr.setAngle(-4);
+      this.tweens.add({ targets: spr, angle: 4, yoyo: true, duration: 70, ease: 'Sine.easeOut' });
+      return;
+    }
+    if (kind === 'hammer') {
+      spr.setAngle(-22);
+      this.tweens.add({ targets: spr, angle: 26, yoyo: true, duration: 100, ease: 'Bounce.easeOut' });
+      this.tweens.add({ targets: this, weaponKick: 10, yoyo: true, duration: 100, ease: 'Quad.easeIn' });
+      return;
+    }
+    if (kind === 'staff') {
+      this.tweens.add({
+        targets: spr,
+        alpha: 0.4,
+        angle: 10,
+        scale: 1.18,
+        yoyo: true,
+        repeat: 1,
+        duration: 48,
+        ease: 'Sine.easeInOut',
+      });
+      return;
+    }
+    if (kind === 'axe') {
+      spr.setAngle(-28);
+      this.tweens.add({ targets: spr, angle: 34, yoyo: true, duration: 95, ease: 'Back.easeOut' });
+      this.tweens.add({ targets: this, weaponKick: 14, yoyo: true, duration: 95, ease: 'Sine.easeOut' });
+      return;
+    }
+    if (kind === 'scythe') {
+      spr.setAngle(-36);
+      this.tweens.add({ targets: spr, angle: 40, yoyo: true, duration: 105, ease: 'Sine.easeOut' });
+      return;
+    }
+    if (kind === 'daggers') {
+      spr.setAngle(-14);
+      this.tweens.add({ targets: spr, angle: 14, yoyo: true, repeat: 1, duration: 32, ease: 'Sine.easeOut' });
+      this.tweens.add({ targets: this, weaponKick: 8, yoyo: true, repeat: 1, duration: 32, ease: 'Sine.easeOut' });
+      return;
+    }
+    if (kind === 'greatsword') {
+      spr.setAngle(-18);
+      this.tweens.add({ targets: spr, angle: 28, yoyo: true, duration: 110, ease: 'Cubic.easeOut' });
+      this.tweens.add({ targets: this, weaponKick: 12, yoyo: true, duration: 110, ease: 'Sine.easeOut' });
+      return;
+    }
+    if (kind === 'rapier') {
+      this.tweens.add({ targets: this, weaponKick: 22, yoyo: true, duration: 55, ease: 'Cubic.easeOut' });
+      spr.setAngle(-6);
+      this.tweens.add({ targets: spr, angle: 8, yoyo: true, duration: 55, ease: 'Sine.easeOut' });
+      return;
+    }
+    // sword (classic / rustbrand / chainwhip / ai)
+    spr.setAngle(-16);
+    this.tweens.add({ targets: spr, angle: 22, yoyo: true, duration: 85, ease: 'Sine.easeOut' });
+    this.tweens.add({ targets: this, weaponKick: 10, yoyo: true, duration: 85, ease: 'Sine.easeOut' });
   }
 
   private playAiStrike(contactX: number, contactY: number) {

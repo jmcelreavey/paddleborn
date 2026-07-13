@@ -41,30 +41,30 @@ export function nextObjectiveHint(
   mode: RunMode,
 ): string {
   if (result.completed) {
-    if (mode === 'daily') return "Tomorrow's curse rotates at midnight UTC. Keep the streak alive.";
-    return 'Descend again and push through all three acts.';
+    if (mode === 'daily') return "Tomorrow's curse flips at midnight UTC. Don't break the streak.";
+    return 'Descend again. See how deep you can go.';
   }
 
-  if (profile.totalRuns <= 2 && result.reachedRound < 3) {
-    return 'Win 3 rounds in a row to clear your first act.';
+  if (profile.totalRuns <= 2 && result.reachedRound < 2) {
+    return 'Win 2 rounds to clear Act 1.';
   }
 
   if (result.actsCleared > 0) {
     const remaining = 3 - result.actsCleared;
     if (remaining > 0) {
-      return `${remaining} act${remaining === 1 ? '' : 's'} left. Honor the contract before you spend HP.`;
+      return `${remaining} act${remaining === 1 ? '' : 's'} left. Mind the contract.`;
     }
   }
 
   if (result.bestWinStreakInRun >= 3) {
-    return `You hit a x${result.bestWinStreakInRun} rally. Stack Heat and protect HP next run.`;
+    return `x${result.bestWinStreakInRun} streak. Bank Heat, guard HP.`;
   }
 
   if (mode === 'daily') {
-    return 'Clear all three acts to claim today\'s bounty and post a score.';
+    return "Clear three acts for today's bounty.";
   }
 
-  return 'Grab power-ups, honor contracts, and bank Rally Heat before you spend HP.';
+  return "Bank Rally Heat. Don't spend HP stupidly.";
 }
 
 export function actBrief(act: DailyActCard, actIndex: number): string {
@@ -75,5 +75,5 @@ export function actBrief(act: DailyActCard, actIndex: number): string {
 
 export function firstRunGoalLabel(profile: PlayerProfile): string | null {
   if (profile.totalRuns > 0) return null;
-  return 'First descent: win 3 rounds to clear Act 1';
+  return 'First descent: win 2 rounds to clear Act 1';
 }

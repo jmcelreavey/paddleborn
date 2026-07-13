@@ -123,7 +123,7 @@ export class LeaderboardScene extends Scene {
       y += metrics.dateLine;
 
       if (entries.length === 0) {
-        addUiText(this, panel.cx, y + 8, 'No brave souls yet.\nClear today\'s curse to claim first spot.', 'body', {
+        addUiText(this, panel.cx, y + 8, 'Board empty.\nClear today\'s curse to take first.', 'body', {
           color: UI.muted,
           align: 'center',
           maxWidth: panel.width - 64,

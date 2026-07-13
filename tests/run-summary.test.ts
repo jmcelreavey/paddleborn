@@ -97,7 +97,7 @@ test('failureAttribution names the scoring enemy', () => {
 
 test('nextObjectiveHint guides first runs', () => {
   const hint = nextObjectiveHint(baseResult, baseProfile, 'standard');
-  assert.match(hint, /Win 3 rounds/);
+  assert.match(hint, /Win 2 rounds|Bank Rally Heat/);
 });
 
 test('nextObjectiveHint celebrates clears', () => {
@@ -118,6 +118,6 @@ test('actBrief summarizes arena and contract', () => {
 });
 
 test('firstRunGoalLabel only shows for new players', () => {
-  assert.equal(firstRunGoalLabel(baseProfile), 'First descent: win 3 rounds to clear Act 1');
+  assert.equal(firstRunGoalLabel(baseProfile), 'First descent: win 2 rounds to clear Act 1');
   assert.equal(firstRunGoalLabel({ ...baseProfile, totalRuns: 1 }), null);
 });

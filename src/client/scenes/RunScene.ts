@@ -1,6 +1,6 @@
 import { Scene } from 'phaser';
 import * as Phaser from 'phaser';
-import { ARENA_RULES, CONTRACTS, ENEMY_ARCHETYPES } from '../../shared/daily';
+import { CONTRACTS } from '../../shared/daily';
 import { actBrief } from '../../shared/runSummary';
 import { GAME_CENTER_X, GAME_HEIGHT, GAME_WIDTH, familiarPerchLayout, runControlBand, runCourtHeight, view, WEAPON_DISPLAY_PX } from '../layout';
 import type { FamiliarPerchLayout } from '../layout';
@@ -208,7 +208,9 @@ export class RunScene extends Scene {
     if (act && snapshot.actIndex !== this.lastAnnouncedAct) {
       this.showActBrief(act, snapshot.actIndex);
     }
-    const expedition = act ? `ACT ${snapshot.actIndex + 1} · ${ARENA_RULES[act.arenaRule].name} vs ${ENEMY_ARCHETYPES[act.enemyArchetype].name} · ${CONTRACTS[act.contract].name}: ${this.contractProgress(act.contract, snapshot.powerupsCollected, snapshot.actDamageTaken, snapshot.actElapsedMs)}` : '';
+    const expedition = act
+      ? `A${snapshot.actIndex + 1} · ${CONTRACTS[act.contract].name}: ${this.contractProgress(act.contract, snapshot.powerupsCollected, snapshot.actDamageTaken, snapshot.actElapsedMs)}`
+      : '';
     const nextHeat = snapshot.rallyHeat < 12 ? Math.min(12, (snapshot.rallyHeatBand + 1) * 3) : 12;
     this.runHud.update({
       hp: snapshot.hp,
@@ -367,7 +369,9 @@ export class RunScene extends Scene {
 
   private updateFamiliar() {
     const key = this.runtime.engine.familiar.previewAssetKey;
-    if (!this.familiarReacting) this.familiarSprite.setFrame(loopAtlasFrame(this, `${key}.idle`, 280, 4));
+    // Static idle (max=1). Familiar idle_1 AI plates were 2-subject storyboards; looping
+    // them made perch pets flicker as twins. Motion is position bob only (same as pickups).
+    if (!this.familiarReacting) this.familiarSprite.setFrame(loopAtlasFrame(this, `${key}.idle`, 280, 1));
     const id = this.runtime.engine.familiar.id;
     let oy = 0, rot = 0;
     if (!reducedMotion() && !this.familiarReacting) {
@@ -376,7 +380,7 @@ export class RunScene extends Scene {
       else if (id === 'cindlet' || id === 'voltkit') oy = -Math.abs(Math.sin(now / 240) * 3);
       else oy = Math.sin(now / 500) * 2;
     }
-    this.familiarSprite.setPosition(this.perchLayout.playerX, Math.round(this.perchLayout.playerY - FAMILIAR_SPRITE_LIFT + oy - this.familiarHop)).setRotation(rot);
+    this.familiarSprite.setPosition(this.perchLayout.playerX, Math.round(this.perchLayout.playerY - FAMILIAR_SPRITE_LIFT + oy - this.familiarHop)).setRotation(rot).setDisplaySize(52, 52);
   }
 
   private updateOrbEffects(powerUps: { type: PowerUpType }[], creatures: { type: CreatureType }[]) {
@@ -602,7 +606,10 @@ export class RunScene extends Scene {
 
   // Enemy familiar in its perch — bobs idle, flares to its active pose while a skill is live.
   private updateAiFamiliar(active: boolean) {
-    const frame = active ? loopAtlasFrame(this, `${ENEMY_PET_KEY}.active`, 150, 4) : loopAtlasFrame(this, `${ENEMY_PET_KEY}.idle`, 280, 4);
+    // Idle max=1 (same dual-panel trap as player). Active stays a 2-frame procedural bob.
+    const frame = active
+      ? loopAtlasFrame(this, `${ENEMY_PET_KEY}.active`, 150, 2)
+      : loopAtlasFrame(this, `${ENEMY_PET_KEY}.idle`, 280, 1);
     this.aiFamiliarSprite.setFrame(frame);
     const oy = reducedMotion() ? 0 : Math.sin(this.time.now / 300) * (active ? 4 : 2);
     this.aiFamiliarSprite.setPosition(this.perchLayout.enemyX, Math.round(this.perchLayout.enemyY - FAMILIAR_SPRITE_LIFT + oy)).setDisplaySize(48, 48);
@@ -631,12 +638,15 @@ export class RunScene extends Scene {
     this.familiarTimer?.remove(false);
     this.tweens.killTweensOf(this.familiarSprite);
     this.tweens.killTweensOf(this);
-    this.familiarSprite.setFrame(resolveAtlasFrame(this, `${key}.${state}`));
+    this.familiarSprite.setFrame(resolveAtlasFrame(this, `${key}.${state}`)).setDisplaySize(52, 52);
     this.familiarReacting = true;
     this.familiarSprite.setRotation(0);
     if (reducedMotion()) {
       this.familiarHop = 0;
-      this.familiarTimer = this.time.delayedCall(120, () => { this.familiarReacting = false; this.familiarSprite.setFrame(resolveAtlasFrame(this, `${key}.idle`)).setScale(52 / 64); });
+      this.familiarTimer = this.time.delayedCall(120, () => {
+        this.familiarReacting = false;
+        this.familiarSprite.setFrame(resolveAtlasFrame(this, `${key}.idle`)).setDisplaySize(52, 52);
+      });
       return;
     }
     // Hop up for cheer/active, droop for sad — position follows the paddle each frame.
@@ -644,10 +654,20 @@ export class RunScene extends Scene {
     const repeat = state === 'active' ? 2 : 0;
     this.familiarHop = 0;
     this.tweens.add({ targets: this, familiarHop: peak, yoyo: true, repeat, duration: state === 'sad' ? 220 : 150, ease: 'Quad.easeOut', onComplete: () => { this.familiarHop = 0; } });
-    const baseScale = 52 / 64;
-    this.familiarSprite.setScale(baseScale);
-    this.tweens.add({ targets: this.familiarSprite, scaleX: baseScale * (state === 'sad' ? 0.9 : 1.2 * hopScale), scaleY: baseScale * (state === 'sad' ? 0.8 : 1.15 * hopScale), yoyo: true, repeat, duration: 150 });
-    this.familiarTimer = this.time.delayedCall(360 + repeat * 300, () => { this.familiarReacting = false; this.familiarSprite.setFrame(resolveAtlasFrame(this, `${key}.idle`)).setScale(baseScale); });
+    const base = 52;
+    this.familiarSprite.setDisplaySize(base, base);
+    this.tweens.add({
+      targets: this.familiarSprite,
+      displayWidth: base * (state === 'sad' ? 0.9 : 1.2 * hopScale),
+      displayHeight: base * (state === 'sad' ? 0.8 : 1.15 * hopScale),
+      yoyo: true,
+      repeat,
+      duration: 150,
+    });
+    this.familiarTimer = this.time.delayedCall(360 + repeat * 300, () => {
+      this.familiarReacting = false;
+      this.familiarSprite.setFrame(resolveAtlasFrame(this, `${key}.idle`)).setDisplaySize(52, 52);
+    });
   }
 
   private playFamiliarAbilityFeedback(abilityId: FamiliarAbilityId) {

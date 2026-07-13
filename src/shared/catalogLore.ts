@@ -2,7 +2,7 @@ import type { CreatureType, PowerUpType } from './types';
 
 /** Shop ball skins — cosmetic inmates, flavor only. */
 export const BALL_LORE: Record<string, string> = {
-  classic: "House-standard. Cheerful, obedient, and quietly aware of where it's been.",
+  classic: 'House ball. Round, obedient, overdue.',
   comet: 'A dead star doing community service. Burns bright, resents every second.',
   plasma: "Someone's soul, improperly stored. Try not to let the shell crack.",
   ice: 'Frozen mid-scream. Slides fast because it would very much like to leave.',
@@ -16,9 +16,9 @@ export const BALL_LORE: Record<string, string> = {
   cobaltorb: 'Cold cobalt, filed under "miscellaneous." The House loves a category.',
   copper: 'The smallest coin the pit will accept. Spends itself every rally.',
   embercore: 'A furnace seed with no off switch. Warms the court and your regrets.',
-  fossil: 'An eye that blinked once in the Permian and never got the memo to stop.',
+  fossil: 'Fossil eye. Still watching. Still rolling.',
   gale: 'A marble with a wind lease. Bounces like it is late for somewhere worse.',
-  hatchling: 'Something is trying to get out. Management calls that "engagement."',
+  hatchling: "Something's hatching. The pit charges admission.",
   inkdrop: 'A clause in liquid form. Touch it and the Ledger gets ideas.',
   jade: 'A seed the House planted in your sentence. It roots where you rally.',
   kiln: 'Fired twice: once in the kiln, once when the Warden noticed you.',
@@ -31,12 +31,12 @@ export const BALL_LORE: Record<string, string> = {
 
 /** Shop paddle skins — requisitioned weapons. */
 export const PADDLE_LORE: Record<string, string> = {
-  classic: 'Balanced forged steel. Reliable through every rally.',
-  neon: 'A light mithril blade built for fast, precise returns.',
-  inferno: 'A brutal double axe with weight behind every strike.',
-  matrix: 'A rune-bound hammer that rewards deliberate timing.',
-  royal: 'A focused arcane conduit for controlled bursts of power.',
-  gold: 'An ancient gilded blade, restored without losing its scars.',
+  classic: 'Standard issue. Dented, balanced, not yours.',
+  neon: 'Fast steel. The clerks sharpen it between shifts.',
+  inferno: 'Double axe. Every hit files a complaint.',
+  matrix: 'Rune hammer. Rewards timing, punishes haste.',
+  royal: 'Arcane staff on loan. Interest accrues per rally.',
+  gold: 'Gilded blade, restored scars and all.',
   aegis: "A door that hits back. Its last owner is why it's dented.",
   twin: 'Two knives, one grudge. Splits the work and keeps all the blame.',
   scythe: "A reaper's day-off model. Still counts, still collects, still off the clock.",
@@ -63,7 +63,7 @@ export const COURT_LORE: Record<string, string> = {
   midnight: 'The intake hall. Cold stone, colder staff, a line that never shortens.',
   synthwave: "A green so pleasant it is clearly hiding the paperwork.",
   terminal: "Lit by whatever's glowing that shouldn't be. Rally by feel.",
-  sunset: "The out-of-bounds is molten. Management files this under 'engagement.'",
+  sunset: 'Molten out-of-bounds. Stay in the court.',
   deep: 'No floor, no ceiling, no exit interview. Just the net and the drop.',
   frost: 'Debtors are kept fresh here. Some are still owed a thaw.',
   fungal: 'The spores keep score too. Try not to breathe the standings.',
@@ -89,19 +89,19 @@ export const COURT_LORE: Record<string, string> = {
 
 /** In-run power-up orbs — descriptions match RunEngine effects. */
 export const POWERUP_LORE: Record<PowerUpType, string> = {
-  grow: 'Bulks your paddle for six seconds. The House calls it "temporary leverage."',
-  multiball: 'Splits your rally into a twin ball on contact. Chaos, but invoiced as one event.',
-  slowmo: 'Bends rally time for four seconds. Enough to read the fine print mid-volley.',
-  shield: 'A ward that eats your next lost point. One mistake, pre-approved.',
-  heart: 'Restores one HP if you have room; otherwise pays coin interest on your stubbornness.',
+  grow: 'Bulks your paddle for six seconds.',
+  multiball: 'Splits the rally into a twin ball on contact.',
+  slowmo: 'Bends rally time for four seconds. Read the bounce.',
+  shield: 'Eats your next lost point. One free mistake.',
+  heart: 'Restores one HP, or pays coin if you are already full.',
 };
 
 /** In-run creature orbs — descriptions match RunEngine effects. */
 export const CREATURE_LORE: Record<CreatureType, string> = {
-  ghost: 'A debtor-light that pays fifteen coin when struck. Haunting is billable.',
-  demon: 'A little hell that speeds every ball thirty percent. Shared suffering, no exemptions.',
-  fairy: 'Grants one HP if you are hurt; otherwise mails twenty coin like a polite rebate.',
-  blob: 'A filing error with five outcomes: coin, split, reverse, enemy shrink, or a speed boost.',
+  ghost: 'Pays fifteen coin when struck.',
+  demon: 'Speeds every ball thirty percent. Shared problem.',
+  fairy: 'One HP if hurt; otherwise twenty coin.',
+  blob: 'Five outcomes: coin, split, reverse, enemy shrink, or speed.',
 };
 
 const BALL_FALLBACK = 'Another small inmate, serving its sentence one rally at a time.';

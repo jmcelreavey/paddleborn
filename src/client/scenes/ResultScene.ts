@@ -46,7 +46,7 @@ export class ResultScene extends Scene {
       align: 'center',
       maxWidth: wrap,
     }).setOrigin(0.5).setDepth(2);
-    addUiText(this, panel.cx, panel.cy + 28, 'Tallying coins, contracts, and shame.', 'caption', {
+    addUiText(this, panel.cx, panel.cy + 28, 'Counting coins and contracts.', 'caption', {
       color: UI.muted,
       align: 'center',
       maxWidth: wrap,
@@ -145,7 +145,7 @@ export class ResultScene extends Scene {
       }
       if (response.rewards.firstClearBonus > 0) {
         lines.unshift({
-          text: 'FIRST CLEAR. The pit begrudgingly noticed.',
+          text: 'FIRST CLEAR.',
           role: 'heading',
           color: '#fcd34d',
           bold: true,
@@ -170,7 +170,7 @@ export class ResultScene extends Scene {
       }
       if (response.daily) {
         lines.push({
-          text: `Daily score ${response.daily.score} · ${response.daily.actsCleared} acts · ${response.daily.contractsCompleted} contracts${response.daily.personalBest ? ' · NEW SHAME RECORD' : ''}`,
+          text: `Daily score ${response.daily.score} · ${response.daily.actsCleared} acts · ${response.daily.contractsCompleted} contracts${response.daily.personalBest ? ' · PERSONAL BEST' : ''}`,
           role: 'caption',
           color: '#86efac',
         });

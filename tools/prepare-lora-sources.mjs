@@ -64,8 +64,11 @@ function syncDir(subdir, rename = (name) => name.replace(/\.png$/, '')) {
   for (const file of readdirSync(dir)) {
     if (!file.endsWith('.png')) continue;
     const src = new URL(file, dir);
-    // Never re-import black plates or weapon LoRA (weapons stay procedural).
+    // Never re-import black plates or weapon LoRA (weapons stay all-or-nothing in atlas).
     if (file.startsWith('paddle_') || isBadPublicPlate(src)) continue;
+    // Pickup idle plates are authored in tools/lora-sources (Cursor/Grok pilot).
+    // Do not let stale emberfall-lora/orbs overwrite coherent idle pairs.
+    if (file.startsWith('powerup_') || file.startsWith('creature_')) continue;
     const key = rename(file);
     copyFileSync(src, new URL(`${key}.png`, LORA_DIR));
     n += 1;
@@ -158,10 +161,9 @@ function quarantineBadSources() {
   let n = 0;
   for (const file of readdirSync(LORA_DIR)) {
     if (!file.endsWith('.png')) continue;
-    // Weapon LoRA is intentionally unused (procedural idles); quarantine so it cannot sneak back in.
-    const forceQuarantine = file.startsWith('paddle_');
     const src = new URL(file, LORA_DIR);
-    if (!forceQuarantine && !isBadPublicPlate(src)) continue;
+    // Atlas uses all-or-nothing LoRA (duplicate frame0 if _1 missing). Only quarantine bad plates.
+    if (!isBadPublicPlate(src)) continue;
     const dest = new URL(file, QUARANTINE_DIR);
     try {
       if (existsSync(dest)) unlinkSync(dest);

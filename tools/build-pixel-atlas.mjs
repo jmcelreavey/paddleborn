@@ -121,6 +121,7 @@ function addSprite(name, draw) { if (frameIndex >= COLS * ROWS) throw new Error(
 /**
  * All-or-nothing LoRA for an anim set. Mixing a LoRA base with a procedural
  * `_1` (or vice versa) is what makes paddles/orbs flicker into the wrong art.
+ * If only frame 0 exists, duplicate it for later frames rather than mixing styles.
  */
 function addAnimFromLora(base, n, fallback, pad = 0.9) {
   const pngs = [];
@@ -128,11 +129,14 @@ function addAnimFromLora(base, n, fallback, pad = 0.9) {
     const name = f === 0 ? base : `${base}_${f}`;
     pngs.push(loadLoraPng(name));
   }
-  const useLora = pngs.every(Boolean);
+  // Prefer a coherent LoRA loop: full set, or duplicate frame 0 when later frames missing.
+  const basePng = pngs[0];
+  const useLora = Boolean(basePng) && (pngs.every(Boolean) || pngs.slice(1).every((p) => !p));
   for (let f = 0; f < n; f += 1) {
     const name = f === 0 ? base : `${base}_${f}`;
     if (useLora) {
-      addSprite(name, (s) => { blitLoraIntoSprite(s, pngs[f], pad); s.outline(PAL.ink); });
+      const png = pngs[f] ?? basePng;
+      addSprite(name, (s) => { blitLoraIntoSprite(s, png, pad); s.outline(PAL.ink); });
     } else {
       addSprite(name, (s) => fallback(s, f, n));
     }
@@ -140,6 +144,12 @@ function addAnimFromLora(base, n, fallback, pad = 0.9) {
 }
 function addSpriteFromLora(name, fallback, pad = 0.9) {
   const png = loadLoraPng(name);
+  if (png) addSprite(name, (s) => { blitLoraIntoSprite(s, png, pad); s.outline(PAL.ink); });
+  else addSprite(name, fallback);
+}
+/** Prefer dedicated LoRA; if missing, reuse idle frame 0 so collect states don't flash procedural art. */
+function addSpriteFromLoraOrIdle(name, idleBase, fallback, pad = 0.9) {
+  const png = loadLoraPng(name) ?? loadLoraPng(idleBase);
   if (png) addSprite(name, (s) => { blitLoraIntoSprite(s, png, pad); s.outline(PAL.ink); });
   else addSprite(name, fallback);
 }
@@ -417,7 +427,9 @@ function drawCreature(s, type, state, f = 0) {
 }
 for (const type of ['ghost', 'demon', 'fairy', 'blob']) {
   addAnimFromLora(`creature.${type}.idle`, 2, (s, f) => drawCreature(s, type, 'idle', f), 0.86);
-  for (const st of ['happy', 'angry']) addSprite(`creature.${type}.${st}`, (s) => drawCreature(s, type, st));
+  for (const st of ['happy', 'angry']) {
+    addSpriteFromLoraOrIdle(`creature.${type}.${st}`, `creature.${type}.idle`, (s) => drawCreature(s, type, st), 0.86);
+  }
 }
 
 // ===========================================================================
@@ -435,7 +447,9 @@ function drawPowerup(s, type, state, f = 0) {
 }
 for (const type of ['grow', 'multiball', 'slowmo', 'shield', 'heart']) {
   addAnimFromLora(`powerup.${type}.idle`, 2, (s, f) => drawPowerup(s, type, 'idle', f), 0.86);
-  for (const st of ['happy', 'angry']) addSprite(`powerup.${type}.${st}`, (s) => drawPowerup(s, type, st));
+  for (const st of ['happy', 'angry']) {
+    addSpriteFromLoraOrIdle(`powerup.${type}.${st}`, `powerup.${type}.idle`, (s) => drawPowerup(s, type, st), 0.86);
+  }
 }
 
 // ===========================================================================

@@ -115,8 +115,9 @@ export class RunScene extends Scene {
     this.graphics = this.add.graphics();
     this.orbEffects = new OrbEffectManager(this);
     this.ballTrails = new BallTrailManager(this);
-    this.add.rectangle(GAME_CENTER_X, portraitControls ? 38 : 34, portraitControls ? GAME_WIDTH - 24 : 620, portraitControls ? 58 : 52, PIXEL.panel, 0.82).setStrokeStyle(1, 0xe8b830, 0.36).setDepth(7);
-    this.runHud = new RunHud(this, GAME_CENTER_X, portraitControls ? 18 : 16, { compact: portraitControls, depth: 8 });
+    // Tall bar + centered row so enlarged icons fill vertical space; expedition sits under the stats.
+    this.add.rectangle(GAME_CENTER_X, portraitControls ? 44 : 40, portraitControls ? GAME_WIDTH - 24 : 700, portraitControls ? 76 : 68, PIXEL.panel, 0.82).setStrokeStyle(1, 0xe8b830, 0.36).setDepth(7);
+    this.runHud = new RunHud(this, GAME_CENTER_X, portraitControls ? 36 : 32, { compact: portraitControls, depth: 8 });
     this.playerSprite = this.add.image(0, 0, 'game-atlas', resolveAtlasFrame(this, `${this.runtime.engine.paddleSkin.assetKey}.idle`)).setDepth(5).setDisplaySize(WEAPON_DISPLAY_PX, WEAPON_DISPLAY_PX);
     this.aiSprite = this.add.image(0, 0, 'game-atlas', resolveAtlasFrame(this, 'paddle.ai.idle')).setFlipX(true).setDepth(5).setDisplaySize(WEAPON_DISPLAY_PX, WEAPON_DISPLAY_PX);
     this.aiWeaponAnimating = false;

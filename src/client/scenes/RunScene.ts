@@ -19,6 +19,7 @@ import { CritterFloatQueue, critterEffectFrame, critterFlashTint, critterFloatCo
 import { BallTrailManager } from '../fx/ballTrails';
 import { OrbEffectManager } from '../fx/orbEffects';
 import { loopAtlasFrame, resolveAtlasFrame } from '../render/atlasFrame';
+import { FAMILIAR_ABILITY_FEEDBACK, type FamiliarAbilityId } from '../../shared/familiarAbilities';
 
 const ENEMY_PET_KEY = 'familiar.cindlet';
 const FAMILIAR_SPRITE_LIFT = 22;
@@ -253,7 +254,7 @@ export class RunScene extends Scene {
     gameAudio.familiarPet(familiar.id);
     gameAudio.familiarAbility(familiar.abilityId);
     this.playWeaponAbility('ability', false);
-    this.playFamiliar('active');
+    this.playFamiliarAbilityFeedback(familiar.abilityId);
   }
 
   private setSlow(active: boolean) {
@@ -561,7 +562,7 @@ export class RunScene extends Scene {
     }));
   }
 
-  private playFamiliar(state: 'cheer' | 'sad' | 'active') {
+  private playFamiliar(state: 'cheer' | 'sad' | 'active', hopScale = 1) {
     const key = this.runtime.engine.familiar.previewAssetKey;
     this.familiarTimer?.remove(false);
     this.tweens.killTweensOf(this.familiarSprite);
@@ -575,22 +576,38 @@ export class RunScene extends Scene {
       return;
     }
     // Hop up for cheer/active, droop for sad — position follows the paddle each frame.
-    const peak = state === 'sad' ? -6 : state === 'active' ? 16 : 11;
+    const peak = (state === 'sad' ? -6 : state === 'active' ? 16 : 11) * hopScale;
     const repeat = state === 'active' ? 2 : 0;
     this.familiarHop = 0;
     this.tweens.add({ targets: this, familiarHop: peak, yoyo: true, repeat, duration: state === 'sad' ? 220 : 150, ease: 'Quad.easeOut', onComplete: () => { this.familiarHop = 0; } });
     const baseScale = 52 / 64;
     this.familiarSprite.setScale(baseScale);
-    this.tweens.add({ targets: this.familiarSprite, scaleX: baseScale * (state === 'sad' ? 0.9 : 1.2), scaleY: baseScale * (state === 'sad' ? 0.8 : 1.15), yoyo: true, repeat, duration: 150 });
+    this.tweens.add({ targets: this.familiarSprite, scaleX: baseScale * (state === 'sad' ? 0.9 : 1.2 * hopScale), scaleY: baseScale * (state === 'sad' ? 0.8 : 1.15 * hopScale), yoyo: true, repeat, duration: 150 });
     this.familiarTimer = this.time.delayedCall(360 + repeat * 300, () => { this.familiarReacting = false; this.familiarSprite.setFrame(resolveAtlasFrame(this, `${key}.idle`)).setScale(baseScale); });
   }
 
-  private playEffect(frame: string, x: number, y: number, size: number) {
+  private playFamiliarAbilityFeedback(abilityId: FamiliarAbilityId) {
+    const feedback = FAMILIAR_ABILITY_FEEDBACK[abilityId];
+    this.playFamiliar('active', feedback.hopScale);
+    const point = this.familiarAbilityAnchor(feedback.anchor);
+    if (!reducedMotion() && playKenneyFx(this, feedback.fx, point.x, point.y, feedback.size, 8, feedback.tint)) return;
+    this.playEffect(feedback.frame, point.x, point.y, feedback.size, feedback.tint);
+  }
+
+  private familiarAbilityAnchor(anchor: 'self' | 'center' | 'rival' | 'net') {
+    if (anchor === 'rival') return { x: this.perchLayout.enemyX, y: this.perchLayout.enemyY - FAMILIAR_SPRITE_LIFT };
+    if (anchor === 'net') return { x: GAME_CENTER_X, y: Math.round(this.courtPlayHeight * 0.5) };
+    if (anchor === 'center') return { x: GAME_CENTER_X, y: Math.round(this.courtPlayHeight * 0.42) };
+    return { x: this.perchLayout.playerX, y: this.perchLayout.playerY - FAMILIAR_SPRITE_LIFT };
+  }
+
+  private playEffect(frame: string, x: number, y: number, size: number, tint?: number) {
     const kind = kenneyFxKindFromFrame(frame);
-    if (kind && !reducedMotion() && playKenneyFx(this, kind, x, y, size)) return;
+    if (kind && !reducedMotion() && playKenneyFx(this, kind, x, y, size, 7, tint)) return;
     const base = resolveAtlasFrame(this, frame);
     const frames = [base, `${base}_1`, `${base}_2`, `${base}_3`].filter((name, index) => index === 0 || this.textures.get('game-atlas').has(name));
     const effect = this.add.image(x, y, 'game-atlas', base).setDisplaySize(size, size).setDepth(7);
+    if (tint !== undefined) effect.setTint(tint);
     if (reducedMotion()) {
       effect.setAlpha(0.7);
       this.time.delayedCall(70, () => effect.destroy());

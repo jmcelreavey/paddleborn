@@ -10,6 +10,11 @@ import { claimRun } from '../src/server/services/settlement.ts';
 import { applyPurchase, canPurchase, computeRewards, defaultProfile } from '../src/server/services/profile.ts';
 import { BALL_SKINS, COURT_SKINS, FAMILIARS, PADDLE_SKINS, UPGRADES } from '../src/shared/items.ts';
 import { ACHIEVEMENTS } from '../src/shared/achievements.ts';
+import {
+  FAMILIAR_ABILITY_FEEDBACK,
+  FAMILIAR_ABILITY_IDS,
+  familiarAbilityPresentationKey,
+} from '../src/shared/familiarAbilities.ts';
 
 const config = (equippedFamiliar: FamiliarId) => ({
   seed: 'parity-test',
@@ -54,6 +59,55 @@ test('every familiar has a unique ability', () => {
   const abilityIds = Object.values(FAMILIARS).map((familiar) => familiar.abilityId);
   assert.equal(abilityIds.length, 35);
   assert.equal(new Set(abilityIds).size, 35);
+});
+
+test('familiar ability effect kinds and feedback are unique', () => {
+  assert.equal(FAMILIAR_ABILITY_IDS.length, 35);
+  const effectKinds = FAMILIAR_ABILITY_IDS.map((id) => FAMILIAR_ABILITY_FEEDBACK[id].effectKind);
+  assert.equal(new Set(effectKinds).size, 35);
+
+  const presentationKeys = FAMILIAR_ABILITY_IDS.map((id) => familiarAbilityPresentationKey(id));
+  assert.equal(new Set(presentationKeys).size, 35);
+
+  const visualKeys = FAMILIAR_ABILITY_IDS.map((id) => {
+    const feedback = FAMILIAR_ABILITY_FEEDBACK[id];
+    return [feedback.fx, feedback.frame, feedback.tint, feedback.size, feedback.anchor, feedback.hopScale].join('|');
+  });
+  assert.equal(new Set(visualKeys).size, 35);
+
+  const sfxPitches = FAMILIAR_ABILITY_IDS.map((id) => FAMILIAR_ABILITY_FEEDBACK[id].sfxPitch);
+  assert.equal(new Set(sfxPitches).size, 35);
+
+  for (const familiar of Object.values(FAMILIARS)) {
+    assert.equal(FAMILIAR_ABILITY_FEEDBACK[familiar.abilityId].effectKind.length > 0, true);
+  }
+});
+
+test('differentiated familiar abilities leave distinct run state', () => {
+  const bogmaw = new RunEngine(config('bogmaw'));
+  bogmaw.activateFamiliar();
+  assert.equal(bogmaw.getRenderable().timePoolActive, true);
+  assert.ok(bogmaw.snapshot().petCooldown > 0);
+
+  const glint = new RunEngine(config('glint'));
+  const coinsBefore = glint.snapshot().coins;
+  glint.activateFamiliar();
+  assert.ok(glint.snapshot().coins > coinsBefore);
+  assert.ok(glint.getRenderable().powerUps.length >= 1);
+
+  const murk = new RunEngine(config('murk'));
+  murk.activateFamiliar();
+  assert.equal(murk.snapshot().hasShield, true);
+  assert.equal(murk.getRenderable().slowmoActive, true);
+
+  const garnetbat = new RunEngine(config('garnetbat'));
+  garnetbat.activateFamiliar();
+  garnetbat.update(0, false);
+  assert.ok(garnetbat.getRenderable().player.h > 80);
+
+  const chambergeist = new RunEngine(config('chambergeist'));
+  chambergeist.activateFamiliar();
+  assert.equal(chambergeist.getRenderable().slowmoActive, true);
 });
 
 test('expanded catalog exposes paginated variety', () => {

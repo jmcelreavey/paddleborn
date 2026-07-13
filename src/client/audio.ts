@@ -1,3 +1,5 @@
+import { FAMILIAR_ABILITY_FEEDBACK, type FamiliarAbilityId } from '../shared/familiarAbilities';
+
 type AudioMode = 'off' | 'menu' | 'defeat' | 'victory' | 'run';
 
 type SetModeOptions = {
@@ -979,9 +981,11 @@ class GameAudio {
     this.playVariantSet(`pet:${familiarId}`, variants);
   }
 
-  familiarAbility(abilityId: string) {
+  familiarAbility(abilityId: FamiliarAbilityId) {
     const variants = FAMILIAR_ABILITIES[abilityId] ?? FAMILIAR_ABILITIES.timePool!;
-    this.playVariantSet(`ability:${abilityId}`, variants, 0.08);
+    const pitch = FAMILIAR_ABILITY_FEEDBACK[abilityId].sfxPitch;
+    const tuned = variants.map((variant, index) => (index === 0 ? { ...variant, baseFreq: pitch } : variant));
+    this.playVariantSet(`ability:${abilityId}`, tuned, 0.08);
   }
 
   weaponAbility(weaponId: string, kind: WeaponAbilityKind) {

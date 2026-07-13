@@ -54,11 +54,13 @@ export function playKenneyFx(
   y: number,
   size: number,
   depth = 7,
+  tint?: number,
 ): Phaser.GameObjects.Sprite | null {
   const animKey = `kenney.${kind}`;
   if (!scene.textures.exists(KENNEY_FX.atlas) || !scene.anims.exists(animKey)) return null;
   const sprite = scene.add.sprite(x, y, KENNEY_FX.atlas, `${KENNEY_FX.anims[kind].prefix}_01`).setDepth(depth);
   sprite.setDisplaySize(size, size);
+  if (tint !== undefined) sprite.setTint(tint);
   sprite.play(animKey);
   sprite.on('animationcomplete', () => sprite.destroy());
   return sprite;

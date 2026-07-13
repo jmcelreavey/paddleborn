@@ -385,7 +385,9 @@ export class RunEngine {
         this.rallyHeat = Math.min(12, this.rallyHeat + 2);
         break;
       case 'bogSnare':
-        this.timePoolTimer = 3.2;
+        this.timePoolTimer = 2.8;
+        this.aiStunTimer = 1.6;
+        this.aiFocusTimer = 0;
         break;
       case 'coalWard':
         this.hasShield = true;
@@ -408,13 +410,24 @@ export class RunEngine {
         this.slowMeter = 1;
         break;
       case 'coinMagnet':
-        this.coins += Math.round(20 * (1 + this.stack('greedy') * 0.3));
+        this.coins += Math.round(18 * (1 + this.stack('greedy') * 0.3));
+        this.powerUps.push({
+          x: clampNumber(this.player.x + 70, 40, COURT_WIDTH - 40),
+          y: clampNumber(y + (this.rng.next() - 0.5) * 40, 40, COURT_HEIGHT - 40),
+          type: this.rng.pick(POWERUP_TYPES),
+          life: 8,
+        });
         break;
       case 'hexShrink':
-        this.shrinkAi(5);
+        this.shrinkAi(4);
+        this.hexPulseTimer = 1.2;
+        this.aiFocusTimer = 0;
+        this.ai.y += (this.rng.next() - 0.5) * 70;
+        this.clamp(this.ai);
         break;
       case 'stormLens':
-        this.slowmoTimer = 2.5;
+        this.slowmoTimer = 2.2;
+        this.boostBalls(1.2, 1.08, false);
         break;
       case 'jinxReverse':
         for (const ball of this.balls) ball.vx *= -1;
@@ -431,7 +444,8 @@ export class RunEngine {
         this.growTimer = 5;
         break;
       case 'murkPhase':
-        this.slowmoTimer = 3.5;
+        this.hasShield = true;
+        this.slowmoTimer = 2.4;
         break;
       case 'nibbleBoost':
         this.boostBalls(1.25, 1.05, false);
@@ -492,7 +506,8 @@ export class RunEngine {
         }
         break;
       case 'garnetRush':
-        this.boostBalls(1.8, 1.15, true);
+        this.boostBalls(1.75, 1.12, true);
+        this.growTimer = Math.max(this.growTimer, 2.5);
         break;
       case 'warrantFreeze':
         this.aiStunTimer = 3;
@@ -503,7 +518,9 @@ export class RunEngine {
         this.boostBalls(1.5, 1.05, true);
         break;
       case 'chamberHalt':
-        this.slowmoTimer = 4;
+        this.aiStunTimer = 2.8;
+        this.slowmoTimer = 2;
+        this.aiFocusTimer = 0;
         break;
     }
     return true;

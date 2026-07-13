@@ -8,7 +8,7 @@ import { drawCourt, drawQuietCourtOverlay } from '../render/assets';
 import { addCourtBackgroundImage } from '../render/courtBackground';
 import { RunHud } from '../render/runHud';
 import { addUiText } from '../render/typography';
-import { PIXEL, addModernButton, addModernPanel, reducedMotion, sharpenSceneText } from '../render/theme';
+import { PIXEL, UI, addModernPanel, reducedMotion, sharpenSceneText } from '../render/theme';
 import { gameState } from '../state';
 import type { ClientRunRuntime } from '../runRuntime';
 import type { CritterCollection, RunSnapshot } from '../../shared/RunEngine';
@@ -206,33 +206,62 @@ export class RunScene extends Scene {
     const panelH = 250;
     const cx = GAME_CENTER_X;
     const cy = Math.min(this.courtPlayHeight / 2, GAME_HEIGHT / 2);
-    const dim = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x05080a, 0.72).setDepth(40).setInteractive();
-    addModernPanel(this, cx, cy, panelW, panelH, 41);
-    addUiText(this, cx, cy - panelH / 2 + 36, 'HOW THE PIT WORKS', 'heading', {
+    const btnW = Math.min(220, wrap);
+    const btnH = 44;
+    const btnY = cy + panelH / 2 - 36;
+    const hitH = Math.max(btnH + 24, 56);
+
+    const dismiss = () => {
+      if (!this.coachOverlay) return;
+      markControlsCoachSeen();
+      this.coachBlocking = false;
+      this.coachOverlay.destroy(true);
+      this.coachOverlay = undefined;
+    };
+
+    // Depth above run HUD (8) and act banners (12) so input reaches the coach.
+    const overlay = this.add.container(0, 0).setDepth(50);
+    const dim = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x05080a, 0.72)
+      .setInteractive();
+    dim.on('pointerup', dismiss);
+
+    const panel = addModernPanel(this, cx, cy, panelW, panelH, 0);
+    const title = addUiText(this, cx, cy - panelH / 2 + 36, 'HOW THE PIT WORKS', 'heading', {
       color: PIXEL.gold,
       align: 'center',
-    }).setOrigin(0.5).setDepth(42);
+    }).setOrigin(0.5);
+
+    const lines: Phaser.GameObjects.Text[] = [];
     let y = cy - panelH / 2 + 72;
     for (const line of CONTROLS_COACH_LINES) {
       const text = addUiText(this, cx, y, line, 'caption', {
         color: PIXEL.cream,
         align: 'center',
         wordWrap: { width: wrap },
-      }).setOrigin(0.5, 0).setDepth(42);
+      }).setOrigin(0.5, 0);
+      lines.push(text);
       y += text.height + 10;
     }
-    addModernButton(this, cx, cy + panelH / 2 - 36, 'GOT IT', () => {
-      markControlsCoachSeen();
-      this.coachBlocking = false;
-      this.coachOverlay?.destroy(true);
-      this.coachOverlay = undefined;
-      dim.destroy();
-    }, false, {
-      width: Math.min(220, wrap),
-      height: 44,
-      touchFriendly: true,
-    });
-    this.coachOverlay = this.add.container(0, 0).setDepth(40);
+
+    // Gold fill + dark ink — readable on the dark panel (parchment primary sat at depth 2 behind it).
+    const btn = this.add.rectangle(cx, btnY, btnW, btnH, 0xe8b830, 1)
+      .setStrokeStyle(2, 0xf5d878);
+    const btnLabel = addUiText(this, cx, btnY, 'GOT IT', 'buttonTitle', {
+      color: UI.ink,
+      align: 'center',
+    }).setOrigin(0.5);
+    const hit = this.add.rectangle(cx, btnY, btnW, hitH, 0xffffff, 0.001)
+      .setInteractive({ useHandCursor: true });
+    const activate = () => {
+      gameAudio.ui();
+      dismiss();
+    };
+    hit.on('pointerup', activate);
+    hit.on('pointerover', () => btn.setFillStyle(0xf5d878));
+    hit.on('pointerout', () => btn.setFillStyle(0xe8b830));
+
+    overlay.add([dim, panel, title, ...lines, btn, btnLabel, hit]);
+    this.coachOverlay = overlay;
   }
 
   override update(_time: number, delta: number) {

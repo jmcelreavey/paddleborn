@@ -112,12 +112,12 @@ export class RunScene extends Scene {
     this.ballTrails = new BallTrailManager(this);
     this.add.rectangle(GAME_CENTER_X, portraitControls ? 38 : 34, portraitControls ? GAME_WIDTH - 24 : 620, portraitControls ? 58 : 52, PIXEL.panel, 0.82).setStrokeStyle(1, 0xe8b830, 0.36).setDepth(7);
     this.runHud = new RunHud(this, GAME_CENTER_X, portraitControls ? 18 : 16, { compact: portraitControls, depth: 8 });
-    this.playerSprite = this.add.image(0, 0, 'game-atlas', `${this.runtime.engine.paddleSkin.assetKey}.idle`).setDepth(5).setDisplaySize(WEAPON_DISPLAY_PX, WEAPON_DISPLAY_PX);
-    this.aiSprite = this.add.image(0, 0, 'game-atlas', 'paddle.ai.idle').setFlipX(true).setDepth(5).setDisplaySize(WEAPON_DISPLAY_PX, WEAPON_DISPLAY_PX);
+    this.playerSprite = this.add.image(0, 0, 'game-atlas', resolveAtlasFrame(this, `${this.runtime.engine.paddleSkin.assetKey}.idle`)).setDepth(5).setDisplaySize(WEAPON_DISPLAY_PX, WEAPON_DISPLAY_PX);
+    this.aiSprite = this.add.image(0, 0, 'game-atlas', resolveAtlasFrame(this, 'paddle.ai.idle')).setFlipX(true).setDepth(5).setDisplaySize(WEAPON_DISPLAY_PX, WEAPON_DISPLAY_PX);
     this.aiWeaponAnimating = false;
     this.aiStrikeTimers = [];
-    this.familiarSprite = this.add.image(this.perchLayout.playerX, this.perchLayout.playerY - FAMILIAR_SPRITE_LIFT, 'game-atlas', `${this.runtime.engine.familiar.previewAssetKey}.idle`).setDepth(6).setDisplaySize(52, 52);
-    this.aiFamiliarSprite = this.add.image(this.perchLayout.enemyX, this.perchLayout.enemyY - FAMILIAR_SPRITE_LIFT, 'game-atlas', `${ENEMY_PET_KEY}.idle`).setFlipX(true).setDepth(6).setDisplaySize(48, 48);
+    this.familiarSprite = this.add.image(this.perchLayout.playerX, this.perchLayout.playerY - FAMILIAR_SPRITE_LIFT, 'game-atlas', resolveAtlasFrame(this, `${this.runtime.engine.familiar.previewAssetKey}.idle`)).setDepth(6).setDisplaySize(52, 52);
+    this.aiFamiliarSprite = this.add.image(this.perchLayout.enemyX, this.perchLayout.enemyY - FAMILIAR_SPRITE_LIFT, 'game-atlas', resolveAtlasFrame(this, `${ENEMY_PET_KEY}.idle`)).setFlipX(true).setDepth(6).setDisplaySize(48, 48);
     this.playerPerchScore = addUiText(this, this.perchLayout.playerX, this.perchLayout.playerY + PERCH_SCORE_Y_OFFSET, '0/3', 'micro', {
       color: PIXEL.cream,
       fontSize: '11px',
@@ -586,8 +586,9 @@ export class RunScene extends Scene {
   private playEffect(frame: string, x: number, y: number, size: number) {
     const kind = kenneyFxKindFromFrame(frame);
     if (kind && !reducedMotion() && playKenneyFx(this, kind, x, y, size)) return;
-    const frames = [frame, `${frame}_1`, `${frame}_2`, `${frame}_3`];
-    const effect = this.add.image(x, y, 'game-atlas', frame).setDisplaySize(size, size).setDepth(7);
+    const base = resolveAtlasFrame(this, frame);
+    const frames = [base, `${base}_1`, `${base}_2`, `${base}_3`].filter((name, index) => index === 0 || this.textures.get('game-atlas').has(name));
+    const effect = this.add.image(x, y, 'game-atlas', base).setDisplaySize(size, size).setDepth(7);
     if (reducedMotion()) {
       effect.setAlpha(0.7);
       this.time.delayedCall(70, () => effect.destroy());

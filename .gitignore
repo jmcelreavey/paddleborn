@@ -4,3 +4,5 @@ dist
 .env
 .cache
 assets/kenney-src
+tools/lora-sources/_quarantine/
+.agent-screenshots/

@@ -664,8 +664,9 @@ export class HomeScene extends Scene {
       const statusY = descText.y + descText.height + spacing.blockGap;
       if (selected.priceAsCoin !== undefined) {
         addCoinLabel(this, detailX, statusY, selected.priceAsCoin, { suffix: 'coins', align: 'left' });
-      } else {
-        addUiText(this, detailX, statusY, selected.status, 'caption', { color: selected.equipped ? UI.success : UI.goldSoft, maxWidth: detailTextW, lineSpacing: 4 }).setOrigin(0, 0).setDepth(3);
+      } else if (selected.status && !selected.equipped) {
+        // Equipped items already show a list badge + disabled "Wielding" button — skip duplicate status chrome.
+        addUiText(this, detailX, statusY, selected.status, 'caption', { color: UI.goldSoft, maxWidth: detailTextW, lineSpacing: 4 }).setOrigin(0, 0).setDepth(3);
       }
       const buttonY = Math.max(376, statusY + spacing.blockGap + 22);
       addDarkButton(this, 404, buttonY, this.busy ? 'Inscribing...' : selected.actionLabel, () => this.performItemAction(selected), 184, 40, selected.actionDisabled || this.busy);
@@ -678,19 +679,12 @@ export class HomeScene extends Scene {
       const badge = this.shopItemBadge(item);
       const nameMaxWidth = listSlotRight - 16 - listNameX - (badge ? 58 : 0);
       if (badge) {
-        addUiText(this, listSlotRight - 16, rowY + 9, badge.label, 'micro', { color: badge.color, fontStyle: 'bold' }).setOrigin(1, 0.5).setDepth(4);
+        addUiText(this, listSlotRight - 16, rowY, badge.label, 'micro', { color: badge.color, fontStyle: 'bold' }).setOrigin(1, 0.5).setDepth(4);
       }
-      if (item.equipped || badge) {
-        fitUiTextWidth(
-          addUiText(this, listNameX, rowY - 8, item.name, 'caption', { color: UI.cream }),
-          nameMaxWidth,
-        ).setOrigin(0, 0.5).setDepth(4);
-      } else {
-        fitUiTextWidth(
-          addUiText(this, listNameX, rowY, item.name, 'caption', { color: UI.cream }),
-          nameMaxWidth,
-        ).setOrigin(0, 0.5).setDepth(4);
-      }
+      fitUiTextWidth(
+        addUiText(this, listNameX, rowY, item.name, 'caption', { color: UI.cream }),
+        nameMaxWidth,
+      ).setOrigin(0, 0.5).setDepth(4);
     });
     if (pageCount > 1) {
       addDarkButton(this, 576, 422, 'Prev', () => this.turnPage(() => { this.shopPage = Math.max(0, this.shopPage - 1); this.selectedItemId = null; }), 88, 34, this.shopPage === 0 || this.busy);
@@ -740,8 +734,8 @@ export class HomeScene extends Scene {
       const statusY = descText.y + descText.height + spacing.blockGap;
       if (selected.priceAsCoin !== undefined) {
         addCoinLabel(this, detailX, statusY, selected.priceAsCoin, { suffix: 'coins', align: 'left' });
-      } else {
-        addUiText(this, detailX, statusY, selected.status, 'caption', { color: selected.equipped ? UI.success : UI.goldSoft, maxWidth: detailTextW, lineSpacing: 4 }).setOrigin(0, 0).setDepth(3);
+      } else if (selected.status && !selected.equipped) {
+        addUiText(this, detailX, statusY, selected.status, 'caption', { color: UI.goldSoft, maxWidth: detailTextW, lineSpacing: 4 }).setOrigin(0, 0).setDepth(3);
       }
       if (this.errorMessage) addUiText(this, detailX, statusY + 26, this.errorMessage, 'micro', { color: UI.accentSoft, maxWidth: detailTextW }).setOrigin(0, 0).setDepth(3);
       const buttonY = Math.max(y(0.42), statusY + spacing.blockGap + 24);
@@ -762,19 +756,12 @@ export class HomeScene extends Scene {
       addDarkItemSlot(this, x, rowY, columnWidth - 14, height * 0.065, () => { this.selectedItemId = item.id; this.render(); }, item.id === selected?.id);
       this.drawItemPreview(item, x - columnWidth * 0.3, rowY, Math.min(72, height * 0.055));
       if (badge) {
-        addUiText(this, slotRight, rowY + 9, badge.label, 'micro', { color: badge.color, fontStyle: 'bold' }).setOrigin(1, 0.5).setDepth(4);
+        addUiText(this, slotRight, rowY, badge.label, 'micro', { color: badge.color, fontStyle: 'bold' }).setOrigin(1, 0.5).setDepth(4);
       }
-      if (item.equipped || badge) {
-        fitUiTextWidth(
-          addUiText(this, nameX, rowY - 8, item.name, 'caption', { color: UI.cream }),
-          nameMaxWidth,
-        ).setOrigin(0, 0.5).setDepth(4);
-      } else {
-        fitUiTextWidth(
-          addUiText(this, nameX, rowY, item.name, 'caption', { color: UI.cream }),
-          nameMaxWidth,
-        ).setOrigin(0, 0.5).setDepth(4);
-      }
+      fitUiTextWidth(
+        addUiText(this, nameX, rowY, item.name, 'caption', { color: UI.cream }),
+        nameMaxWidth,
+      ).setOrigin(0, 0.5).setDepth(4);
     });
     if (pageCount > 1) {
       addDarkButton(this, centerX - 94, y(0.84), 'Prev', () => this.turnPage(() => { this.shopPage = Math.max(0, this.shopPage - 1); this.selectedItemId = null; }), 88, 40, this.shopPage === 0 || this.busy);
@@ -883,7 +870,7 @@ export class HomeScene extends Scene {
       frame = `${def.familiar.previewAssetKey}.idle`;
     }
     const status = (() => {
-      if (equipped) return 'Already wielding';
+      if (equipped) return '';
       if (owned) return 'In your hoard';
       if (featuredToday) {
         const countdown = formatRotationCountdown(secondsUntilRotation(Date.now(), utcDate));
@@ -919,7 +906,7 @@ export class HomeScene extends Scene {
       owned,
       equipped,
       frame,
-      status: equipped ? 'Already wielding' : owned ? 'In your hoard' : '',
+      status: equipped ? '' : owned ? 'In your hoard' : '',
       ...(forSale ? { priceAsCoin: price } : {}),
       actionLabel: equipped ? 'Wielding' : owned ? 'Owned' : 'Buy',
       actionDisabled: equipped || (!owned && coins < price),

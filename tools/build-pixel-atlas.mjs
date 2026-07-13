@@ -118,10 +118,24 @@ function blitLoraIntoSprite(s, png, pad = 0.9) {
 }
 
 function addSprite(name, draw) { if (frameIndex >= COLS * ROWS) throw new Error(`Atlas capacity exceeded by ${name}`); const s = makeSprite(); draw(s); const [ox, oy] = frameOrigin(); for (let y = 0; y < CELL; y += 1) for (let x = 0; x < CELL; x += 1) { const si = (y * CELL + x) * 4; if (s.buf[si + 3] === 0) continue; const di = ((oy + y) * width + ox + x) * 4; pixels[di] = s.buf[si]; pixels[di + 1] = s.buf[si + 1]; pixels[di + 2] = s.buf[si + 2]; pixels[di + 3] = s.buf[si + 3]; } registerFrame(name); }
+/**
+ * All-or-nothing LoRA for an anim set. Mixing a LoRA base with a procedural
+ * `_1` (or vice versa) is what makes paddles/orbs flicker into the wrong art.
+ */
 function addAnimFromLora(base, n, fallback, pad = 0.9) {
+  const pngs = [];
   for (let f = 0; f < n; f += 1) {
     const name = f === 0 ? base : `${base}_${f}`;
-    addSpriteFromLora(name, (s) => fallback(s, f, n), pad);
+    pngs.push(loadLoraPng(name));
+  }
+  const useLora = pngs.every(Boolean);
+  for (let f = 0; f < n; f += 1) {
+    const name = f === 0 ? base : `${base}_${f}`;
+    if (useLora) {
+      addSprite(name, (s) => { blitLoraIntoSprite(s, pngs[f], pad); s.outline(PAL.ink); });
+    } else {
+      addSprite(name, (s) => fallback(s, f, n));
+    }
   }
 }
 function addSpriteFromLora(name, fallback, pad = 0.9) {
@@ -344,13 +358,14 @@ const WEAPON_SKINS = [
   ['paddle.daily.notice', PAL.cyan, 'lance'], ['paddle.daily.summons', PAL.pink, 'rapier'], ['paddle.daily.seizure', PAL.red, 'scythe'],
   ['paddle.daily.receivership', PAL.moss, 'hammer'],
 ];
+// Weapons always use procedural idle art. LoRA weapon tiles are frequently
+// sword-shaped trash that flicker against kind-correct procedural frames.
 for (const [key, ramp, kind] of WEAPON_SKINS) {
-  addAnimFromLora(`${key}.idle`, 2, (s, f, n) => drawWeapon(s, kind, ramp, 'idle', f / n), 0.82);
+  addAnim(`${key}.idle`, 2, (s, f, n) => drawWeapon(s, kind, ramp, 'idle', f / n));
   addAnim(`${key}.strike`, 6, (s, f) => drawWeapon(s, kind, ramp, 'strike', 0, f));
   addAnim(`${key}.recover`, 3, (s, f) => drawWeapon(s, kind, ramp, 'recover', 0, f));
   for (const pose of ['slow', 'ability']) addSprite(`${key}.${pose}`, (s) => drawWeapon(s, kind, ramp, pose));
 }
-addAnimFromLora('paddle.ai.idle', 2, (s, f, n) => drawWeapon(s, 'sword', PAL.red, 'idle', f / n), 0.82);
 
 // ===========================================================================
 // BALLS — shaded, animated shimmer (4-frame spin).

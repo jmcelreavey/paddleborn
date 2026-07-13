@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { gameAudio } from '../audio';
 import { type BookLayout } from '../layout';
 import { hasMenuBackdropImage } from './menuBackdrop';
+import { resolveAtlasFrame } from './atlasFrame';
 import { addUiText, fitUiTextWidth, sharpenUiText } from './typography';
 
 export const UI = {
@@ -456,7 +457,7 @@ export function addLoadoutSlot(scene: Phaser.Scene, x: number, y: number, frame:
   const g = scene.add.graphics().setDepth(1);
   drawRoundedPanel(g, x, y, size + 16, size + 28, 10, BOOK.parchment, 1);
   drawRoundedStroke(g, x, y, size + 16, size + 28, 10, BOOK.parchmentDark, 1.5);
-  const image = scene.add.image(x, y - 6, 'game-atlas', frame).setDisplaySize(size, size).setDepth(2);
+  const image = scene.add.image(x, y - 6, 'game-atlas', resolveAtlasFrame(scene, frame)).setDisplaySize(size, size).setDepth(2);
   addUiText(scene, x, y + size / 2 + 4, name, 'caption', { color: UI.ink, align: 'center', wordWrap: { width: size + 12 } }).setOrigin(0.5, 0).setDepth(3);
   return image;
 }

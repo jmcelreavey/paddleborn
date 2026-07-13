@@ -3,15 +3,17 @@
  * Sync LoRA PNG outputs into tools/lora-sources for build-pixel-atlas.mjs.
  * Also downscales brand emblem cutout to ui_crest when no generated source exists.
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, copyFileSync, renameSync, unlinkSync } from 'node:fs';
 import { PNG } from 'pngjs';
 
 const ROOT = new URL('../', import.meta.url);
 const LORA_DIR = new URL('./lora-sources/', import.meta.url);
+const QUARANTINE_DIR = new URL('./lora-sources/_quarantine/', import.meta.url);
 const EMBLEM = new URL('../../emberfall-lora/brand/paddleborn_emblem_cutout.png', import.meta.url);
 const PB_OUT = new URL('../../emberfall-lora/paddleborn_out/', import.meta.url);
 
 mkdirSync(LORA_DIR, { recursive: true });
+mkdirSync(QUARANTINE_DIR, { recursive: true });
 
 /** Nearest-neighbor downscale RGBA PNG buffer to CELL×CELL. */
 function downscaleNearest(src, cell = 64) {
@@ -35,14 +37,37 @@ function writePng(url, png) {
   writeFileSync(url, PNG.sync.write(png));
 }
 
+/** Empty / near-black LoRA plates must not enter atlas sources or public plates. */
+function isBadPublicPlate(filePath) {
+  try {
+    const png = PNG.sync.read(readFileSync(filePath));
+    let opaque = 0;
+    let dark = 0;
+    for (let i = 0; i < png.data.length; i += 4) {
+      const a = png.data[i + 3];
+      if (a < 16) continue;
+      opaque += 1;
+      if (png.data[i] < 24 && png.data[i + 1] < 24 && png.data[i + 2] < 24) dark += 1;
+    }
+    if (opaque < 48) return true;
+    if (dark / opaque > 0.92) return true;
+    return false;
+  } catch {
+    return true;
+  }
+}
+
 function syncDir(subdir, rename = (name) => name.replace(/\.png$/, '')) {
   const dir = new URL(`${subdir}/`, PB_OUT);
   if (!existsSync(dir)) return 0;
   let n = 0;
   for (const file of readdirSync(dir)) {
     if (!file.endsWith('.png')) continue;
+    const src = new URL(file, dir);
+    // Never re-import black plates or weapon LoRA (weapons stay procedural).
+    if (file.startsWith('paddle_') || isBadPublicPlate(src)) continue;
     const key = rename(file);
-    copyFileSync(new URL(file, dir), new URL(`${key}.png`, LORA_DIR));
+    copyFileSync(src, new URL(`${key}.png`, LORA_DIR));
     n += 1;
   }
   return n;
@@ -70,9 +95,12 @@ function hoistSubdir(subdir) {
   let n = 0;
   for (const file of readdirSync(srcDir)) {
     if (!file.endsWith('.png')) continue;
+    if (file.startsWith('paddle_')) continue;
+    const src = new URL(file, srcDir);
+    if (isBadPublicPlate(src)) continue;
     const dest = new URL(file, LORA_DIR);
     if (!existsSync(dest)) {
-      copyFileSync(new URL(file, srcDir), dest);
+      copyFileSync(src, dest);
       n += 1;
     }
   }
@@ -125,16 +153,51 @@ for (const [src, dest] of [
   synced += atlasAlias(`${src}_idle`, `${dest}_idle`);
 }
 
-function syncPublicPlates(prefix, outDir) {
+/** Move black / empty LoRA tiles out of the atlas source dir so they cannot mix into anims. */
+function quarantineBadSources() {
   let n = 0;
   for (const file of readdirSync(LORA_DIR)) {
-    if (!file.startsWith(prefix) || !file.endsWith('.png')) continue;
-    if (file.includes('_idle')) continue;
-    copyFileSync(new URL(file, LORA_DIR), new URL(file, outDir));
-    n += 1;
+    if (!file.endsWith('.png')) continue;
+    // Weapon LoRA is intentionally unused (procedural idles); quarantine so it cannot sneak back in.
+    const forceQuarantine = file.startsWith('paddle_');
+    const src = new URL(file, LORA_DIR);
+    if (!forceQuarantine && !isBadPublicPlate(src)) continue;
+    const dest = new URL(file, QUARANTINE_DIR);
+    try {
+      if (existsSync(dest)) unlinkSync(dest);
+      renameSync(src, dest);
+      n += 1;
+    } catch {
+      // leave in place; atlas builder still rejects via isBadLoraPng
+    }
   }
   return n;
 }
+
+function syncPublicPlates(prefix, outDir) {
+  let n = 0;
+  let removed = 0;
+  for (const file of readdirSync(outDir)) {
+    if (!file.startsWith(prefix) || !file.endsWith('.png')) continue;
+    if (file.includes('_alt') || isBadPublicPlate(new URL(file, outDir))) {
+      unlinkSync(new URL(file, outDir));
+      removed += 1;
+    }
+  }
+  for (const file of readdirSync(LORA_DIR)) {
+    if (!file.startsWith(prefix) || !file.endsWith('.png')) continue;
+    if (file.includes('_idle') || file.includes('_alt')) continue;
+    const src = new URL(file, LORA_DIR);
+    if (isBadPublicPlate(src)) continue;
+    copyFileSync(src, new URL(file, outDir));
+    n += 1;
+  }
+  if (removed) console.log(`  removed ${removed} bad/alt ${prefix}* plates from ${outDir.pathname}`);
+  return n;
+}
+
+const quarantined = quarantineBadSources();
+if (quarantined) console.log(`quarantined ${quarantined} black/weapon LoRA tiles → tools/lora-sources/_quarantine`);
 
 synced += syncPublicPlates('court_', COURTS_OUT);
 synced += syncPublicPlates('familiar_', FAMILIARS_OUT);

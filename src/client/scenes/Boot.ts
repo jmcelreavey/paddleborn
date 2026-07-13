@@ -1,5 +1,6 @@
 import { Scene } from 'phaser';
 import { apiInit } from '../api';
+import { clearGuestSession } from '../guestSession';
 import { setBootData } from '../state';
 import { view } from '../layout';
 import { addUiText, ensureUiFontsReady } from '../render/typography';
@@ -21,6 +22,7 @@ export class Boot extends Scene {
     try {
       const init = await apiInit();
       setBootData(init);
+      if (init.guestMerged) clearGuestSession();
       this.scene.start('Preloader');
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to initialize';

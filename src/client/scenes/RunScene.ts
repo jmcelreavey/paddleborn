@@ -14,7 +14,7 @@ import type { CritterCollection, RunSnapshot } from '../../shared/RunEngine';
 import type { CreatureType, DailyActCard, PowerUpType } from '../../shared/types';
 import { gameAudio } from '../audio';
 import { kenneyFxKindFromFrame, playKenneyFx } from '../fx/kenneyFx';
-import { CritterFloatQueue, critterEffectFrame, critterFlashTint, critterFloatColor } from '../fx/critterHitFeedback';
+import { CritterFloatQueue, critterEffectFrame, critterFlashTint, critterFloatColor, critterLoreSnippet } from '../fx/critterHitFeedback';
 import { BallTrailManager } from '../fx/ballTrails';
 import { OrbEffectManager } from '../fx/orbEffects';
 
@@ -407,7 +407,7 @@ export class RunScene extends Scene {
       gameAudio.collectOrb(collection.kind, collection.type, collection.hostile || forEnemy);
       sprite.setFrame(`${collection.kind}.${collection.type}.${forEnemy || collection.hostile ? 'angry' : 'happy'}`).setDepth(7);
       sprite.setTint(critterFlashTint(collection));
-      this.critterFloats.spawn(x, y, collection.label, critterFloatColor(collection));
+      this.critterFloats.spawn(x, y, collection.label, critterFloatColor(collection), critterLoreSnippet(collection));
       this.playEffect(critterEffectFrame(collection), x, y, reducedMotion() ? 40 : 52);
       if (reducedMotion()) this.time.delayedCall(100, () => sprite.destroy());
       else this.tweens.add({ targets: sprite, y: sprite.y - 12, scale: 1.35, alpha: 0, duration: 260, onComplete: () => sprite.destroy() });

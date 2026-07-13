@@ -33,6 +33,7 @@ import {
   dailyFirstKey,
   evaluateAchievements,
   leaderboardKey,
+  mergeGuestIntoProfile,
   parseProfile,
   parseRun,
   profileKey,
@@ -146,10 +147,28 @@ api.get('/init', async (c) => {
   if ('error' in auth) return auth.error;
   const { userId, username, isGuest } = auth;
   const utcDate = utcDateString();
-  const profile = await loadProfile(userId, username);
+  let profile = await loadProfile(userId, username);
+  let guestMerged = false;
+
+  if (!isGuest) {
+    const guestId = c.req.header(GUEST_ID_HEADER)?.trim();
+    if (guestId && isValidGuestId(guestId)) {
+      const guestUserId = `guest:${guestId}`;
+      const guestRaw = await redis.get(profileKey(guestUserId));
+      if (guestRaw) {
+        const guestProfile = parseProfile(guestRaw, guestUserId, 'Guest');
+        profile = mergeGuestIntoProfile(profile, guestProfile);
+        await saveProfile(profile);
+        await redis.del(profileKey(guestUserId));
+        guestMerged = true;
+      }
+    }
+  }
+
   if (!(await redis.get(profileKey(userId)))) {
     await saveProfile(profile);
   }
+
   const dailyLeaderboard = isGuest
     ? { rank: null, score: null }
     : await playerLeaderboardStanding(username, utcDate);
@@ -159,6 +178,7 @@ api.get('/init', async (c) => {
     daily: buildDailyExpedition(utcDate),
     utcDate,
     isGuest,
+    guestMerged: guestMerged || undefined,
     dailyLeaderboard,
     dailyExclusive: buildDailyExclusiveSnapshot(profile, utcDate),
   });

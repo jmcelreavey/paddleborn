@@ -23,6 +23,7 @@ export type InitResponse = {
   daily: DailyExpedition;
   utcDate: string;
   isGuest: boolean;
+  guestMerged?: boolean;
   dailyLeaderboard: {
     rank: number | null;
     score: number | null;

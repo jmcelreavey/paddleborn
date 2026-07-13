@@ -110,6 +110,57 @@ export function serializeProfile(profile: PlayerProfile): string {
   return JSON.stringify(profile);
 }
 
+function mergeUnique<T extends string>(left: T[], right: T[]): T[] {
+  return [...new Set([...left, ...right])];
+}
+
+function mergeUpgrades(left: Record<string, number>, right: Record<string, number>): Record<string, number> {
+  const merged = { ...left };
+  for (const [key, level] of Object.entries(right)) {
+    merged[key] = Math.max(merged[key] ?? 0, level);
+  }
+  return merged;
+}
+
+function mergeLastDailyClearDate(left: string | null, right: string | null): string | null {
+  if (!left) return right;
+  if (!right) return left;
+  return left > right ? left : right;
+}
+
+function shouldAdoptGuestEquipment(profile: PlayerProfile): boolean {
+  return profile.totalRuns === 0 && profile.coins === 0 && profile.achievements.length === 0;
+}
+
+/** Fold a guest session into a registered Reddit profile on first login. */
+export function mergeGuestIntoProfile(registered: PlayerProfile, guest: PlayerProfile): PlayerProfile {
+  const adoptGuestEquipment = shouldAdoptGuestEquipment(registered);
+  return {
+    ...registered,
+    coins: registered.coins + guest.coins,
+    ownedPaddles: mergeUnique(registered.ownedPaddles, guest.ownedPaddles),
+    ownedBalls: mergeUnique(registered.ownedBalls, guest.ownedBalls),
+    ownedCourts: mergeUnique(registered.ownedCourts, guest.ownedCourts),
+    ownedFamiliars: mergeUnique(registered.ownedFamiliars, guest.ownedFamiliars),
+    equippedPaddle: adoptGuestEquipment ? guest.equippedPaddle : registered.equippedPaddle,
+    equippedBall: adoptGuestEquipment ? guest.equippedBall : registered.equippedBall,
+    equippedCourt: adoptGuestEquipment ? guest.equippedCourt : registered.equippedCourt,
+    equippedFamiliar: adoptGuestEquipment ? guest.equippedFamiliar : registered.equippedFamiliar,
+    upgrades: mergeUpgrades(registered.upgrades, guest.upgrades),
+    bestRound: Math.max(registered.bestRound, guest.bestRound),
+    bestWinStreak: Math.max(registered.bestWinStreak, guest.bestWinStreak),
+    dailyClearStreak: Math.max(registered.dailyClearStreak, guest.dailyClearStreak),
+    lastDailyClearDate: mergeLastDailyClearDate(registered.lastDailyClearDate, guest.lastDailyClearDate),
+    totalRuns: registered.totalRuns + guest.totalRuns,
+    totalCoins: registered.totalCoins + guest.totalCoins,
+    totalFamiliarAbilityUses: registered.totalFamiliarAbilityUses + guest.totalFamiliarAbilityUses,
+    achievements: mergeUnique(registered.achievements, guest.achievements),
+    dailyArenaClears: mergeUnique(registered.dailyArenaClears, guest.dailyArenaClears),
+    dailyEnemyClears: mergeUnique(registered.dailyEnemyClears, guest.dailyEnemyClears),
+    dailyContractClears: mergeUnique(registered.dailyContractClears, guest.dailyContractClears),
+  };
+}
+
 export function guestProfileExpiration(): Date {
   return new Date(Date.now() + GUEST_PROFILE_TTL_MS);
 }

@@ -217,6 +217,8 @@ const CLIENT_EMBLEM = new URL('src/client/emblem.png', ROOT);
 
 function prepareEmblemSlot(frameName, outName) {
   const out = new URL(`${outName}.png`, LORA_DIR);
+  // Keep a hand-authored / generated plate already in lora-sources.
+  if (existsSync(out)) return false;
   const gen = new URL(`atlas_ui/${outName}.png`, PB_OUT);
   if (existsSync(gen)) {
     copyFileSync(gen, out);
@@ -239,7 +241,10 @@ if (prepareEmblemSlot('ui.logo', 'ui_logo')) {
   synced += 1;
 }
 
-if (existsSync(EMBLEM)) {
+// Prefer the in-repo generated emblem; only fall back to the external cutout.
+if (existsSync(CLIENT_EMBLEM)) {
+  console.log('keeping existing src/client/emblem.png');
+} else if (existsSync(EMBLEM)) {
   copyFileSync(EMBLEM, CLIENT_EMBLEM);
   console.log('synced src/client/emblem.png');
 }

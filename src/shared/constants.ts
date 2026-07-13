@@ -1,4 +1,4 @@
-export const GAME_RULESET_VERSION = '2.4.0';
+export const GAME_RULESET_VERSION = '2.5.0';
 
 export const COURT_WIDTH = 800;
 export const COURT_HEIGHT = 500;

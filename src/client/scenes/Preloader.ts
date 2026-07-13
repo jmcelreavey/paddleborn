@@ -2,6 +2,7 @@ import { Scene } from 'phaser';
 import * as Phaser from 'phaser';
 import { view } from '../layout';
 import { addPaddlebornLogo } from '../render/brand';
+import { preloadCourtTextures } from '../render/courtBackground';
 import { addMenuBackdrop, MENU_BACKDROP_TEXTURES } from '../render/menuBackdrop';
 import { addUiText } from '../render/typography';
 import { sharpenSceneText } from '../render/theme';
@@ -24,6 +25,7 @@ export class Preloader extends Scene {
     }
     this.load.atlas('game-atlas', 'assets/game/game-atlas.png', 'assets/game/game-atlas.json');
     this.load.atlas('kenney-fx', 'assets/kenney/kenney-fx.png', 'assets/kenney/kenney-fx.json');
+    preloadCourtTextures(this);
   }
 
   create() {

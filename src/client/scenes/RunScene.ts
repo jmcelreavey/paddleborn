@@ -5,6 +5,7 @@ import { actBrief } from '../../shared/runSummary';
 import { GAME_CENTER_X, GAME_HEIGHT, GAME_WIDTH, familiarPerchLayout, runControlBand, runCourtHeight, view, WEAPON_DISPLAY_PX } from '../layout';
 import type { FamiliarPerchLayout } from '../layout';
 import { drawCourt, drawQuietCourtOverlay } from '../render/assets';
+import { addCourtBackgroundImage } from '../render/courtBackground';
 import { RunHud } from '../render/runHud';
 import { addUiText } from '../render/typography';
 import { PIXEL, reducedMotion, sharpenSceneText } from '../render/theme';
@@ -26,7 +27,7 @@ const PERCH_SCORE_Y_OFFSET = 33;
 export class RunScene extends Scene {
   private runtime!: ClientRunRuntime;
   private perchLayout!: FamiliarPerchLayout;
-  private courtBackground!: Phaser.GameObjects.Graphics;
+  private courtBackground!: Phaser.GameObjects.Graphics | Phaser.GameObjects.Image;
   private graphics!: Phaser.GameObjects.Graphics;
   private runHud!: RunHud;
   private playerPerchScore!: Phaser.GameObjects.Text;
@@ -97,8 +98,14 @@ export class RunScene extends Scene {
       this.add.rectangle(GAME_WIDTH / 2, band.cy, GAME_WIDTH, band.height, 0x17100b, 0.78).setDepth(6);
       this.add.rectangle(GAME_WIDTH / 2, band.top + 1, GAME_WIDTH, 2, PIXEL.panel, 0.55).setDepth(7);
     }
-    this.courtBackground = this.add.graphics().setDepth(-5);
-    drawCourt(this.courtBackground, this.runtime.engine.court, GAME_WIDTH, this.courtPlayHeight, this.perchLayout);
+    const court = this.runtime.engine.court;
+    const courtImage = addCourtBackgroundImage(this, court.assetKey, GAME_WIDTH, this.courtPlayHeight, -5);
+    if (courtImage) {
+      this.courtBackground = courtImage;
+    } else {
+      this.courtBackground = this.add.graphics().setDepth(-5);
+      drawCourt(this.courtBackground, court, GAME_WIDTH, this.courtPlayHeight, this.perchLayout);
+    }
     this.graphics = this.add.graphics();
     this.orbEffects = new OrbEffectManager(this);
     this.ballTrails = new BallTrailManager(this);

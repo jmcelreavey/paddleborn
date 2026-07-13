@@ -442,7 +442,9 @@ export class HomeScene extends Scene {
     const previewGap = compact && previewSize > 0 ? spacing.blockGap : 0;
     const textW = panelW - padX * 2 - (compact ? 0 : previewSize + spacing.blockGap);
     let textH = 0;
-    for (const [i, line] of lines.entries()) {
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i];
+      if (!line) continue;
       const probe = addUiText(this, -10000, -10000, line.text, line.role, {
         color: line.color,
         align: 'center',
@@ -703,7 +705,9 @@ export class HomeScene extends Scene {
     }
     const textCenterX = compact ? centerX : panelLeft + padX + previewSize + previewGap + todayW / 2;
     let y = panelTop + padTop + (compact ? previewSize + previewGap : 0);
-    for (const [i, line] of lines.entries()) {
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i];
+      if (!line) continue;
       const text = addUiText(this, textCenterX, y, line.text, line.role, {
         color: line.color,
         align: 'center',

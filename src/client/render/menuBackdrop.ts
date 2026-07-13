@@ -1,4 +1,10 @@
 import type Phaser from 'phaser';
+import {
+  hasCourtBackgroundTexture,
+  resolveCourtAssetKey,
+  scaleCourtBackgroundImage,
+  courtTextureKey,
+} from './courtBackground';
 
 /** Full-screen atmospheric backdrop for menu / draft / result scenes. */
 export const MENU_BACKDROP_TEXTURES = [
@@ -88,31 +94,53 @@ export function hasMenuBackdropImage(scene: Phaser.Scene): boolean {
   return getMenuBackdropKey(scene) !== undefined;
 }
 
+export type MenuBackdropOptions = {
+  depth?: number;
+  /** When set, uses the equipped court LoRA plate instead of a random cinematic JPG. */
+  courtId?: string;
+};
+
+function addBackdropScrim(scene: Phaser.Scene, width: number, height: number, depth: number) {
+  const shade = scene.add.graphics().setDepth(depth + 1);
+  // Base darkening — kept strong so the menu panels read over any photo.
+  shade.fillStyle(0x050811, 0.44);
+  shade.fillRect(0, 0, width, height);
+  // Top-to-bottom depth gradient (lighter at the top, heavier toward the floor).
+  shade.fillGradientStyle(0x050811, 0x050811, 0x04060d, 0x04060d, 0.12, 0.12, 0.82, 0.82);
+  shade.fillRect(0, 0, width, height);
+  // Center scrim behind the menu UI so the codex panels stay legible.
+  shade.fillStyle(0x03040a, 0.3);
+  shade.fillEllipse(width / 2, height / 2, width * 0.96, height * 0.82);
+  // Top/bottom bands to seat the header and footer controls.
+  shade.fillStyle(0x000000, 0.34);
+  shade.fillRect(0, 0, width, Math.max(18, height * 0.07));
+  shade.fillRect(0, height * 0.9, width, height * 0.1);
+  return shade;
+}
+
 /** Cover-fit photo backdrop + legibility scrim. Reuses cached textures from Preloader. */
-export function addMenuBackdrop(scene: Phaser.Scene, depth = -10) {
+export function addMenuBackdrop(scene: Phaser.Scene, options: MenuBackdropOptions | number = {}) {
+  const depth = typeof options === 'number' ? options : (options.depth ?? -10);
+  const courtId = typeof options === 'number' ? undefined : options.courtId;
+  const width = scene.scale.width;
+  const height = scene.scale.height;
+
+  const courtAssetKey = courtId ? resolveCourtAssetKey(courtId) : undefined;
+  if (courtAssetKey && hasCourtBackgroundTexture(scene, courtAssetKey)) {
+    const image = scene.add.image(width / 2, height / 2, courtTextureKey(courtAssetKey)).setDepth(depth);
+    scaleCourtBackgroundImage(image, width, height);
+    addBackdropScrim(scene, width, height, depth);
+    return image;
+  }
+
   const key = getSessionMenuBackdropKey(scene);
   if (key) {
-    const width = scene.scale.width;
-    const height = scene.scale.height;
     const image = scene.add.image(width / 2, height / 2, key).setDepth(depth);
     const source = scene.textures.get(key).getSourceImage();
     const scale = Math.max(width / source.width, height / source.height);
     image.setScale(scale);
 
-    const shade = scene.add.graphics().setDepth(depth + 1);
-    // Base darkening — kept strong so the menu panels read over any photo.
-    shade.fillStyle(0x050811, 0.44);
-    shade.fillRect(0, 0, width, height);
-    // Top-to-bottom depth gradient (lighter at the top, heavier toward the floor).
-    shade.fillGradientStyle(0x050811, 0x050811, 0x04060d, 0x04060d, 0.12, 0.12, 0.82, 0.82);
-    shade.fillRect(0, 0, width, height);
-    // Center scrim behind the menu UI so the codex panels stay legible.
-    shade.fillStyle(0x03040a, 0.3);
-    shade.fillEllipse(width / 2, height / 2, width * 0.96, height * 0.82);
-    // Top/bottom bands to seat the header and footer controls.
-    shade.fillStyle(0x000000, 0.34);
-    shade.fillRect(0, 0, width, Math.max(18, height * 0.07));
-    shade.fillRect(0, height * 0.9, width, height * 0.1);
+    addBackdropScrim(scene, width, height, depth);
     return image;
   }
   const g = scene.add.graphics().setDepth(depth);

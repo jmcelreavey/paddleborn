@@ -139,6 +139,8 @@ function ensureBobFrame(baseKey) {
 for (const file of readdirSync(LORA_DIR)) {
   if (!file.endsWith('.png')) continue;
   const stem = file.replace(/\.png$/, '');
+  // Never alias animation frame suffixes (_1 / _idle_1) into *_idle.
+  if (stem.endsWith('_1') || stem.includes('_idle_1')) continue;
   if (stem.startsWith('paddle_daily_') && !stem.endsWith('_idle')) {
     synced += atlasAlias(stem, `${stem}_idle`);
   }
@@ -148,11 +150,14 @@ for (const file of readdirSync(LORA_DIR)) {
   if (stem.startsWith('familiar_') && !stem.startsWith('familiar_daily_') && !stem.endsWith('_idle')) {
     synced += atlasAlias(stem, `${stem}_idle`);
   }
-  if (stem.startsWith('ball_') && !stem.endsWith('_1') && !stem.includes('_idle')) {
+  if (stem.startsWith('ball_') && !stem.includes('_idle')) {
     synced += ensureBobFrame(stem);
   }
-  // Pickup idle_1 AI plates were often 2-panel storyboards. If missing, duplicate frame0.
-  if ((stem.startsWith('creature_') || stem.startsWith('powerup_')) && stem.endsWith('_idle')) {
+  // If _1 missing, duplicate frame0 for coherent idle loops (never mix procedural).
+  if (
+    (stem.startsWith('creature_') || stem.startsWith('powerup_') || stem.startsWith('paddle_') || stem.startsWith('familiar_'))
+    && stem.endsWith('_idle')
+  ) {
     synced += ensureBobFrame(stem);
   }
 }
@@ -166,13 +171,23 @@ for (const [src, dest] of [
   synced += atlasAlias(`${src}_idle`, `${dest}_idle`);
 }
 
-/** Move black / empty LoRA tiles out of the atlas source dir so they cannot mix into anims. */
+/** Move empty LoRA tiles out of the atlas source dir so they cannot mix into anims.
+ *  Do NOT quarantine dark-metal paddles — iron/obsidian weapons trip the dark-pixel ratio
+ *  even when the plate is valid. Atlas still rejects empty plates via isBadLoraPng.
+ */
 function quarantineBadSources() {
   let n = 0;
   for (const file of readdirSync(LORA_DIR)) {
     if (!file.endsWith('.png')) continue;
+    // Authored AI idle plates stay put; dark steel is intentional.
+    if (
+      file.startsWith('paddle_')
+      || file.startsWith('ball_')
+      || file.startsWith('familiar_')
+      || file.startsWith('powerup_')
+      || file.startsWith('creature_')
+    ) continue;
     const src = new URL(file, LORA_DIR);
-    // Atlas uses all-or-nothing LoRA (duplicate frame0 if _1 missing). Only quarantine bad plates.
     if (!isBadPublicPlate(src)) continue;
     const dest = new URL(file, QUARANTINE_DIR);
     try {

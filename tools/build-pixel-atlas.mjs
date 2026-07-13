@@ -484,7 +484,9 @@ const FAMILIAR_VISUAL = {
 const FAMILIAR_IDS = Object.keys(FAMILIAR_VISUAL);
 for (const id of FAMILIAR_IDS) {
   addAnimFromLora(`familiar.${id}.idle`, 2, (s, f) => drawFamiliar(s, id, 'idle', f), 0.86);
-  for (const st of ['cheer', 'sad']) addSprite(`familiar.${id}.${st}`, (s) => drawFamiliar(s, id, st));
+  for (const st of ['cheer', 'sad']) {
+    addSpriteFromLoraOrIdle(`familiar.${id}.${st}`, `familiar.${id}.idle`, (s) => drawFamiliar(s, id, st), 0.86);
+  }
   addAnim(`familiar.${id}.active`, 2, (s, f) => drawFamiliar(s, id, 'active', f));
 }
 

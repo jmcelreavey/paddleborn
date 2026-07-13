@@ -48,11 +48,11 @@ export type UiTextOptions = Phaser.Types.GameObjects.Text.TextStyle & {
   maxWidth?: number;
 };
 
-export function boundTextWidth(width: number, padding = 8): number {
-  return Math.max(24, width - padding);
+export function boundTextWidth(width: number, padding = 12): number {
+  return Math.max(24, width - padding * 2);
 }
 
-export function textWrap(width: number, padding = 8): NonNullable<Phaser.Types.GameObjects.Text.TextStyle['wordWrap']> {
+export function textWrap(width: number, padding = 12): NonNullable<Phaser.Types.GameObjects.Text.TextStyle['wordWrap']> {
   return { width: boundTextWidth(width, padding), useAdvancedWrap: true };
 }
 

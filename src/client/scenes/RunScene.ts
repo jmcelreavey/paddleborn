@@ -320,7 +320,7 @@ export class RunScene extends Scene {
       }
       this.previousBallVx.set(ball, ball.vx);
     }
-    this.syncSprites(renderable.balls, this.ballSprites, () => this.loopFrame(renderable.ballSkin.assetKey, 4, 120), 32);
+    this.syncSprites(renderable.balls, this.ballSprites, () => this.loopFrame(renderable.ballSkin.assetKey, 2, 120), 32);
     this.ballTrails.update(this.time.now, renderable.balls, this.ballSprites, renderable.ballSkin);
     this.animateCollectedCritters(this.runtime.engine.drainCritterCollections());
     this.syncSprites(renderable.powerUps, this.powerUpSprites, (powerUp) => this.loopFrame(`powerup.${powerUp.type}.idle`, 2, 200), 48, true);
@@ -388,6 +388,7 @@ export class RunScene extends Scene {
       const phase = actor.y * 0.07;
       const roamX = roam ? Math.sin(this.time.now / 360 + phase) * 3 : 0;
       const roamY = roam ? Math.cos(this.time.now / 430 + phase) * 2 : 0;
+      sprite.setFrame(frame(actor));
       sprite.setPosition(Math.round(actor.x + roamX), Math.round(this.toCourtY(actor.y) + roamY));
     }
     for (const [actor, sprite] of sprites) if (!active.has(actor)) { sprite.destroy(); sprites.delete(actor); }

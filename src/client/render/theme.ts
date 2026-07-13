@@ -391,7 +391,7 @@ export function addDarkPanel(scene: Phaser.Scene, x: number, y: number, width: n
 }
 
 /** Subtle horizontal rule between sections inside a shared panel. */
-export function addPanelSectionDivider(scene: Phaser.Scene, centerX: number, y: number, width: number, depth = 2, inset = 12) {
+export function addPanelSectionDivider(scene: Phaser.Scene, centerX: number, y: number, width: number, depth = 2, inset = 16) {
   const g = scene.add.graphics().setDepth(depth);
   g.lineStyle(1, 0x294149, 0.65);
   g.lineBetween(centerX - width / 2 + inset, y, centerX + width / 2 - inset, y);
@@ -418,7 +418,7 @@ export function addDarkButton(
   };
   draw();
   const text = addUiText(scene, 0, 0, label, 'buttonTitle', { color: disabled ? '#718087' : UI.cream, align: 'center' }).setOrigin(0.5);
-  fitUiTextWidth(text, width - 16);
+  fitUiTextWidth(text, width - 20);
   container.add([bg, text]);
   if (!disabled) {
     const hit = scene.add.rectangle(0, 0, width, Math.max(height, 52), 0xffffff, 0.001).setInteractive({ useHandCursor: true });

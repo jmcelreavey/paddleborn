@@ -16,6 +16,7 @@ import {
   type DailyExclusiveDef,
   type DailyExclusiveId,
 } from '../../shared/dailyExclusives';
+import { ballLore, courtLore, paddleLore } from '../../shared/catalogLore';
 import {
   BALL_SKINS,
   COURT_SKINS,
@@ -33,7 +34,7 @@ import {
   formatRotationCountdown,
 } from '../dailyStatus';
 import { apiEquip, apiLeaderboard, apiPurchase, apiStartRun } from '../api';
-import { applyMenuCamera, bookLayout, view, type BookLayout } from '../layout';
+import { applyMenuCamera, bookLayout, panelContentSpacing, view, type BookLayout } from '../layout';
 import { addMenuBackdrop } from '../render/menuBackdrop';
 import { addMenuHeaderRule, addPaddlebornLogo, addCoinLabel, addPlayerStatus, centerLogoOnX } from '../render/brand';
 import { addUiText, fitUiTextWidth } from '../render/typography';
@@ -92,52 +93,6 @@ const ARMORY_TEXTURE: Record<string, string> = {
   matrix: 'armory.war-hammer',
   royal: 'armory.arcane-staff',
   gold: 'armory.gold-sword',
-};
-
-const PADDLE_LORE: Record<string, string> = {
-  classic: 'Balanced forged steel. Reliable through every rally.',
-  neon: 'A light mithril blade built for fast, precise returns.',
-  inferno: 'A brutal double axe with weight behind every strike.',
-  matrix: 'A rune-bound hammer that rewards deliberate timing.',
-  royal: 'A focused arcane conduit for controlled bursts of power.',
-  gold: 'An ancient gilded blade, restored without losing its scars.',
-  aegis: "A door that hits back. Its last owner is why it's dented.",
-  twin: 'Two knives, one grudge. Splits the work and keeps all the blame.',
-  scythe: "A reaper's day-off model. Still counts, still collects, still off the clock.",
-  lance: "Grown, not forged, in a vein no one's allowed to visit twice.",
-};
-
-const BALL_LORE: Record<string, string> = {
-  classic: "House-standard. Cheerful, obedient, and quietly aware of where it's been.",
-  comet: 'A dead star doing community service. Burns bright, resents every second.',
-  plasma: "Someone's soul, improperly stored. Try not to let the shell crack.",
-  ice: 'Frozen mid-scream. Slides fast because it would very much like to leave.',
-  void: "A hole with opinions. Came up from beneath the keep and won't say why.",
-  rune: 'It watches the rally and takes notes. The notes go into the Ledger.',
-  moon: 'A borrowed crescent. The moon has not been told, and wants it back.',
-  thorn: 'Alive, defensive, and growing. Whatever it becomes, it starts here.',
-  mimic: "Pretends to be treasure. Correctly assumes you'll swing at it anyway.",
-};
-
-const COURT_LORE: Record<string, string> = {
-  midnight: 'The intake hall. Cold stone, colder staff, a line that never shortens.',
-  synthwave: "A green so pleasant it is clearly hiding the paperwork.",
-  terminal: "Lit by whatever's glowing that shouldn't be. Rally by feel.",
-  sunset: "The out-of-bounds is molten. Management files this under 'engagement.'",
-  deep: 'No floor, no ceiling, no exit interview. Just the net and the drop.',
-  frost: 'Debtors are kept fresh here. Some are still owed a thaw.',
-  fungal: 'The spores keep score too. Try not to breathe the standings.',
-  celestial: 'Stolen sky, franchised. The stars are props and they know it.',
-  crypt: 'Season tickets. Every previous champion, seated permanently.',
-  garnet: 'Seized gemstones on display. The chains are mostly decorative. Mostly.',
-  wick: 'Tallow candles burn down your remaining patience. Wax drips count as commentary.',
-  moor: 'Fog, reeds, and the feeling something is still reading your file.',
-  rust: 'Corroded iron grating over a floor that was probably a floor once.',
-  thorn: 'A cloister grown wrong. The thorns keep score in sap.',
-  ink: 'Every contract ever signed pools here. Do not dip your paddle.',
-  verdict: 'Brass scales over a pit. Management insists the drop is fair.',
-  ash: 'A chapel of cold embers. Prayers here are filed, not answered.',
-  storm: 'Open rafters and borrowed lightning. Thunder counts as applause.',
 };
 
 export class HomeScene extends Scene {
@@ -228,17 +183,19 @@ export class HomeScene extends Scene {
   private readonly desktopMenuBottom = 471;
   private readonly desktopBountyPreview = 48;
   private readonly portraitBountyPreview = 52;
-  private readonly portraitCardDividerGap = 10;
+  private readonly homeCardDividerGap = 10;
   private readonly portraitSectionGap = 16;
 
-  private desktopRightColumnReserved(loadoutIconSize: number, panelW: number) {
-    return 12 + this.loadoutPanelHeight(loadoutIconSize, panelW, false) + 12 + 34 + 8;
+  private desktopRightColumnFooterReserved() {
+    return 12 + 34 + 8;
   }
 
   private desktopTodayPanelPlan(profile: PlayerProfile, act: DailyActCard, panelW: number) {
     const previewSize = this.desktopBountyPreview;
     const rightColumnTop = 108;
-    const maxTodayH = this.desktopMenuBottom - 12 - rightColumnTop - this.desktopRightColumnReserved(48, panelW);
+    const loadoutNames = this.loadoutItemNames(profile);
+    const minLoadoutH = this.loadoutPanelHeight(40, panelW, false, loadoutNames, true);
+    const maxTodayH = this.desktopMenuBottom - 12 - rightColumnTop - this.desktopRightColumnFooterReserved() - this.homeCardDividerGap - minLoadoutH;
     const fullLines = this.todayPanelLineDefs(profile, act, false, false);
     const fullH = this.measureTodayPanelHeight(panelW, fullLines, false, previewSize);
     if (fullH <= maxTodayH) {
@@ -250,10 +207,19 @@ export class HomeScene extends Scene {
   }
 
   private desktopLoadoutIconSize(cursorY: number) {
-    const footerReserved = 12 + 34 + 8;
-    const maxLoadoutH = this.desktopMenuBottom - 8 - cursorY - footerReserved;
+    const maxLoadoutH = this.desktopMenuBottom - 8 - cursorY - this.desktopRightColumnFooterReserved();
     for (const size of [56, 48, 40]) {
       if (this.loadoutPanelHeight(size, 300, false) <= maxLoadoutH) return size;
+    }
+    return 40;
+  }
+
+  private desktopUnifiedLoadoutIconSize(profile: PlayerProfile, panelW: number, todaySectionH: number) {
+    const rightColumnTop = 108;
+    const loadoutNames = this.loadoutItemNames(profile);
+    const maxLoadoutH = this.desktopMenuBottom - 12 - rightColumnTop - this.desktopRightColumnFooterReserved() - todaySectionH - this.homeCardDividerGap;
+    for (const size of [56, 48, 40]) {
+      if (this.loadoutPanelHeight(size, panelW, false, loadoutNames, true) <= maxLoadoutH) return size;
     }
     return 40;
   }
@@ -294,25 +260,29 @@ export class HomeScene extends Scene {
     let rightY = rightColumnTop;
     if (act) {
       const todayPlan = this.desktopTodayPanelPlan(profile, act, infoW);
-      const todayCenterY = rightY + todayPlan.panelH / 2;
-      const actualTodayH = this.stackTodayPanel(
+      const loadoutIconSize = this.desktopUnifiedLoadoutIconSize(profile, infoW, todayPlan.panelH);
+      const loadoutNames = this.loadoutItemNames(profile);
+      const loadoutPanelH = this.loadoutPanelHeight(loadoutIconSize, infoW, false, loadoutNames, true);
+      const cardH = this.renderUnifiedHomeCard(
         profile,
         act,
+        todayPlan,
         infoX,
-        todayCenterY,
+        rightY,
         infoW,
+        loadoutIconSize,
         todayPlan.panelH,
+        loadoutPanelH,
         false,
-        todayPlan.previewSize,
-        todayPlan.lines,
       );
-      rightY += actualTodayH + sectionGap;
+      rightY += cardH + sectionGap;
+    } else {
+      const loadoutIconSize = this.desktopLoadoutIconSize(rightY);
+      const loadoutPanelH = this.loadoutPanelHeight(loadoutIconSize, infoW, false);
+      const loadoutCenterY = rightY + loadoutPanelH / 2;
+      this.renderLoadoutPanel(profile, infoX, loadoutCenterY, infoW, loadoutIconSize, false);
+      rightY += loadoutPanelH + sectionGap;
     }
-    const loadoutIconSize = this.desktopLoadoutIconSize(rightY);
-    const loadoutPanelH = this.loadoutPanelHeight(loadoutIconSize, infoW, false);
-    const loadoutCenterY = rightY + loadoutPanelH / 2;
-    this.renderLoadoutPanel(profile, infoX, loadoutCenterY, infoW, loadoutIconSize, false);
-    rightY += loadoutPanelH + sectionGap;
     const soundY = rightY + 17;
     addDarkButton(this, infoX, soundY, gameAudio.isMuted ? 'Sound off' : 'Sound on', () => { gameAudio.toggleMute(); this.render(); }, 142, 34);
     if (this.busy) this.renderBusyStatus(400, this.desktopMenuBottom - 24, 360);
@@ -332,7 +302,7 @@ export class HomeScene extends Scene {
 
   private portraitUnifiedCardHeight(todaySectionH: number, loadoutPanelH: number, hasToday: boolean) {
     if (!hasToday) return loadoutPanelH;
-    return todaySectionH + this.portraitCardDividerGap + loadoutPanelH;
+    return todaySectionH + this.homeCardDividerGap + loadoutPanelH;
   }
 
   private portraitMaxTodaySectionHeight(
@@ -351,7 +321,7 @@ export class HomeScene extends Scene {
     const loadoutPanelH = this.loadoutPanelHeight(loadoutIconSize, panelW, true, loadoutNames, true);
     const footerBlock = (hasError ? 30 : 0) + 42 + 20;
     const gaps = this.portraitSectionGap * 2;
-    const unifiedOverhead = hasToday ? this.portraitCardDividerGap : 0;
+    const unifiedOverhead = hasToday ? this.homeCardDividerGap : 0;
     const fixed = headerBlock + menuBlock + loadoutPanelH + unifiedOverhead + footerBlock + gaps;
     return Math.max(100, height - fixed - 32);
   }
@@ -465,10 +435,10 @@ export class HomeScene extends Scene {
     previewSize = 0,
     minHeight = compact ? 168 : 140,
   ) {
-    const padX = compact ? 12 : 24;
-    const padTop = compact ? 12 : 14;
-    const padBottom = compact ? 12 : 12;
-    const lineGap = compact ? 4 : 6;
+    const padX = compact ? 16 : 24;
+    const padTop = compact ? 14 : 16;
+    const padBottom = compact ? 14 : 14;
+    const lineGap = compact ? 6 : 6;
     const previewGap = compact && previewSize > 0 ? 10 : 0;
     const textW = panelW - padX * 2 - (compact ? 0 : previewSize + 12);
     let textH = 0;
@@ -544,7 +514,7 @@ export class HomeScene extends Scene {
 
     if (act && todayPlan) {
       const cardTop = y;
-      const cardH = this.renderPortraitUnifiedCard(
+      const cardH = this.renderUnifiedHomeCard(
         profile,
         act,
         todayPlan,
@@ -554,6 +524,7 @@ export class HomeScene extends Scene {
         metrics.loadoutIconSize,
         todaySectionH,
         metrics.loadoutPanelH,
+        true,
       );
       y += cardH + metrics.sectionGap;
     } else {
@@ -570,7 +541,7 @@ export class HomeScene extends Scene {
     addDarkButton(this, centerX, y + 21, gameAudio.isMuted ? 'Sound off' : 'Sound on', () => { gameAudio.toggleMute(); this.render(); }, Math.min(230, buttonWidth * 0.45), 42);
   }
 
-  private renderPortraitUnifiedCard(
+  private renderUnifiedHomeCard(
     profile: PlayerProfile,
     act: DailyActCard,
     todayPlan: { lines: Array<{ text: string; role: 'caption' | 'heading' | 'micro'; color: string }>; panelH: number; previewSize: number },
@@ -580,30 +551,30 @@ export class HomeScene extends Scene {
     loadoutIconSize: number,
     todaySectionH: number,
     loadoutPanelH: number,
+    portrait: boolean,
   ) {
-    const cardH = todaySectionH + this.portraitCardDividerGap + loadoutPanelH;
-    const cardCenterY = cardTop + cardH / 2;
-    addDarkPanel(this, centerX, cardCenterY, panelW, cardH, 1);
-
+    const compact = portrait;
     const todayCenterY = cardTop + todaySectionH / 2;
-    this.stackTodayPanel(
+    const actualTodayH = this.stackTodayPanel(
       profile,
       act,
       centerX,
       todayCenterY,
       panelW,
       todaySectionH,
-      true,
+      compact,
       todayPlan.previewSize,
       todayPlan.lines,
       true,
     );
+    const cardH = actualTodayH + this.homeCardDividerGap + loadoutPanelH;
+    addDarkPanel(this, centerX, cardTop + cardH / 2, panelW, cardH, 1);
 
-    const dividerY = cardTop + todaySectionH + this.portraitCardDividerGap / 2;
+    const dividerY = cardTop + actualTodayH + this.homeCardDividerGap / 2;
     addPanelSectionDivider(this, centerX, dividerY, panelW, 2);
 
-    const loadoutCenterY = cardTop + todaySectionH + this.portraitCardDividerGap + loadoutPanelH / 2;
-    this.renderLoadoutPanel(profile, centerX, loadoutCenterY, panelW, loadoutIconSize, true, true);
+    const loadoutCenterY = cardTop + actualTodayH + this.homeCardDividerGap + loadoutPanelH / 2;
+    this.renderLoadoutPanel(profile, centerX, loadoutCenterY, panelW, loadoutIconSize, portrait, true);
     return cardH;
   }
 
@@ -615,10 +586,10 @@ export class HomeScene extends Scene {
   }
 
   private loadoutSlotLayout(panelW: number, portrait: boolean) {
-    const padX = portrait ? 12 : 16;
+    const padX = portrait ? 16 : 18;
     const slotWidth = (panelW - padX * 2) / 3;
     const labelRole = portrait ? 'micro' as const : 'caption' as const;
-    const wrapWidth = Math.max(24, slotWidth - 8);
+    const wrapWidth = Math.max(24, slotWidth - 12);
     const lineHeight = portrait ? 16 : 18;
     const minLabelH = lineHeight * 2;
     return { padX, slotWidth, labelRole, wrapWidth, lineHeight, minLabelH };
@@ -673,8 +644,8 @@ export class HomeScene extends Scene {
     const { wrapWidth, labelRole, minLabelH } = this.loadoutSlotLayout(panelW, portrait);
     const labelNames = names ?? ['Dead Comet', 'Plasma Soul', 'Bramblet'];
     const labelBlockH = this.measureLoadoutLabelBlock(labelNames, wrapWidth, labelRole, minLabelH);
-    const titleBlock = embedded ? 8 + 18 : 16 + 18;
-    const bottomPad = portrait ? (embedded ? 10 : 12) : 14;
+    const titleBlock = embedded ? 12 + 18 : 16 + 18;
+    const bottomPad = portrait ? (embedded ? 12 : 14) : 14;
     return titleBlock + 12 + iconSize + 10 + labelBlockH + bottomPad;
   }
 
@@ -690,9 +661,9 @@ export class HomeScene extends Scene {
     lineDefs?: Array<{ text: string; role: 'caption' | 'heading' | 'micro'; color: string }>,
     skipPanel = false,
   ): number {
-    const padX = compact ? 12 : 24;
-    const padTop = compact ? 12 : 14;
-    const lineGap = compact ? 4 : 5;
+    const padX = compact ? 16 : 24;
+    const padTop = compact ? 14 : 16;
+    const lineGap = compact ? 6 : 6;
     const previewSize = compact ? this.portraitBountyPreview : desktopPreviewSize;
     const previewGap = compact ? 10 : 12;
     const utcDate = gameState.boot?.init.utcDate ?? '';
@@ -837,24 +808,27 @@ export class HomeScene extends Scene {
     const detailPanelW = 452;
     const detailPanelRight = detailPanelX + detailPanelW / 2;
     const detailX = 306;
-    const detailTextW = detailPanelRight - detailX - 16;
     const listSlotCenterX = 644;
     const listSlotW = 198;
     const listSlotRight = listSlotCenterX + listSlotW / 2;
     const listNameX = 592;
     if (selected) {
+      const spacing = panelContentSpacing(false);
+      const detailPanelTop = 274 - 304 / 2;
       addDarkPanel(this, detailPanelX, 274, detailPanelW, 304, 1);
       const preview = this.drawItemPreview(selected, 170, 262, 152);
-      const textTop = 136;
+      const detailTextW = detailPanelRight - detailX - spacing.insetX;
+      const textTop = detailPanelTop + spacing.insetY;
       const nameText = addUiText(this, detailX, textTop, selected.name, 'title', { color: UI.cream, maxWidth: detailTextW }).setOrigin(0, 0).setDepth(3);
-      const descText = addUiText(this, detailX, nameText.y + nameText.height + 8, selected.description, 'body', { color: UI.muted, lineSpacing: 5, maxWidth: detailTextW }).setOrigin(0, 0).setDepth(3);
-      const statusY = descText.y + descText.height + 10;
+      const descText = addUiText(this, detailX, nameText.y + nameText.height + spacing.blockGap, selected.description, 'body', { color: UI.muted, lineSpacing: 6, maxWidth: detailTextW }).setOrigin(0, 0).setDepth(3);
+      const statusY = descText.y + descText.height + spacing.blockGap;
       if (selected.priceAsCoin !== undefined) {
         addCoinLabel(this, detailX, statusY, selected.priceAsCoin, { suffix: 'coins', align: 'left' });
       } else {
-        addUiText(this, detailX, statusY, selected.status, 'caption', { color: selected.equipped ? UI.success : UI.goldSoft, maxWidth: detailTextW }).setOrigin(0, 0).setDepth(3);
+        addUiText(this, detailX, statusY, selected.status, 'caption', { color: selected.equipped ? UI.success : UI.goldSoft, maxWidth: detailTextW, lineSpacing: 4 }).setOrigin(0, 0).setDepth(3);
       }
-      addDarkButton(this, 404, 376, this.busy ? 'Inscribing...' : selected.actionLabel, () => this.performItemAction(selected), 184, 40, selected.actionDisabled || this.busy);
+      const buttonY = Math.max(376, statusY + spacing.blockGap + 22);
+      addDarkButton(this, 404, buttonY, this.busy ? 'Inscribing...' : selected.actionLabel, () => this.performItemAction(selected), 184, 40, selected.actionDisabled || this.busy);
       if (preview && !reducedMotion()) this.tweens.add({ targets: preview, y: preview.y - 6, yoyo: true, repeat: -1, duration: 820, ease: 'Sine.InOut' });
     }
     addUiText(this, 544, 126, `${SHOP_CATEGORIES.find(([key]) => key === this.category)?.[1] ?? 'Junk'}`, 'heading', { color: UI.cream }).setOrigin(0, 0.5);
@@ -863,9 +837,9 @@ export class HomeScene extends Scene {
       addDarkItemSlot(this, listSlotCenterX, rowY, listSlotW, 36, () => { this.selectedItemId = item.id; this.render(); }, item.id === selected?.id);
       this.drawItemPreview(item, 566, rowY, 32);
       const badge = this.shopItemBadge(item);
-      const nameMaxWidth = listSlotRight - 12 - listNameX - (badge ? 58 : 0);
+      const nameMaxWidth = listSlotRight - 16 - listNameX - (badge ? 58 : 0);
       if (badge) {
-        addUiText(this, listSlotRight - 12, rowY + 9, badge.label, 'micro', { color: badge.color, fontStyle: 'bold' }).setOrigin(1, 0.5).setDepth(4);
+        addUiText(this, listSlotRight - 16, rowY + 9, badge.label, 'micro', { color: badge.color, fontStyle: 'bold' }).setOrigin(1, 0.5).setDepth(4);
       }
       if (item.equipped || badge) {
         fitUiTextWidth(
@@ -914,21 +888,25 @@ export class HomeScene extends Scene {
     const detailPanelRight = centerX + detailPanelW / 2;
     const previewX = detailPanelLeft + detailPanelW * 0.24;
     const detailX = detailPanelLeft + detailPanelW * 0.54;
-    const detailTextW = detailPanelRight - detailX - 16;
     if (selected) {
-      addDarkPanel(this, centerX, y(0.31), detailPanelW, height * 0.31, 1);
+      const spacing = panelContentSpacing(true);
+      const detailPanelH = height * 0.32;
+      addDarkPanel(this, centerX, y(0.31), detailPanelW, detailPanelH, 1);
       const preview = this.drawItemPreview(selected, previewX, y(0.3), Math.min(210, height * 0.16));
-      const panelTop = y(0.31) - (height * 0.31) / 2 + 14;
-      const nameText = addUiText(this, detailX, panelTop, selected.name, 'title', { color: UI.cream, maxWidth: detailTextW }).setOrigin(0, 0).setDepth(3);
-      const descText = addUiText(this, detailX, nameText.y + nameText.height + 6, selected.description, 'body', { color: UI.muted, lineSpacing: 4, maxWidth: detailTextW }).setOrigin(0, 0).setDepth(3);
-      const statusY = descText.y + descText.height + 8;
+      const panelTop = y(0.31) - detailPanelH / 2;
+      const detailTextW = detailPanelRight - detailX - spacing.insetX;
+      const textTop = panelTop + spacing.insetY;
+      const nameText = addUiText(this, detailX, textTop, selected.name, 'title', { color: UI.cream, maxWidth: detailTextW }).setOrigin(0, 0).setDepth(3);
+      const descText = addUiText(this, detailX, nameText.y + nameText.height + spacing.blockGap, selected.description, 'body', { color: UI.muted, lineSpacing: 6, maxWidth: detailTextW }).setOrigin(0, 0).setDepth(3);
+      const statusY = descText.y + descText.height + spacing.blockGap;
       if (selected.priceAsCoin !== undefined) {
         addCoinLabel(this, detailX, statusY, selected.priceAsCoin, { suffix: 'coins', align: 'left' });
       } else {
-        addUiText(this, detailX, statusY, selected.status, 'caption', { color: selected.equipped ? UI.success : UI.goldSoft, maxWidth: detailTextW }).setOrigin(0, 0).setDepth(3);
+        addUiText(this, detailX, statusY, selected.status, 'caption', { color: selected.equipped ? UI.success : UI.goldSoft, maxWidth: detailTextW, lineSpacing: 4 }).setOrigin(0, 0).setDepth(3);
       }
-      if (this.errorMessage) addUiText(this, detailX, statusY + 22, this.errorMessage, 'micro', { color: UI.accentSoft, maxWidth: detailTextW }).setOrigin(0, 0).setDepth(3);
-      addDarkButton(this, detailX + detailTextW / 2, y(0.435), this.busy ? 'Inscribing...' : selected.actionLabel, () => this.performItemAction(selected), Math.min(260, detailTextW), 46, selected.actionDisabled || this.busy);
+      if (this.errorMessage) addUiText(this, detailX, statusY + 26, this.errorMessage, 'micro', { color: UI.accentSoft, maxWidth: detailTextW }).setOrigin(0, 0).setDepth(3);
+      const buttonY = Math.max(y(0.42), statusY + spacing.blockGap + 24);
+      addDarkButton(this, detailX + detailTextW / 2, buttonY, this.busy ? 'Inscribing...' : selected.actionLabel, () => this.performItemAction(selected), Math.min(260, detailTextW), 46, selected.actionDisabled || this.busy);
       if (preview && !reducedMotion()) {
         this.tweens.add({ targets: preview, y: preview.y - 8, yoyo: true, repeat: -1, duration: 840, ease: 'Sine.InOut' });
       }
@@ -938,8 +916,8 @@ export class HomeScene extends Scene {
     pageItems.forEach((item, index) => {
       const x = left + 54 + columnWidth / 2 + (index % 2) * columnWidth;
       const rowY = y(0.575) + Math.floor(index / 2) * height * 0.085;
-      const slotRight = x + (columnWidth - 14) / 2 - 8;
-      const nameX = x - columnWidth * 0.12;
+      const slotRight = x + (columnWidth - 14) / 2 - 10;
+      const nameX = x - columnWidth * 0.11;
       const badge = this.shopItemBadge(item);
       const nameMaxWidth = columnWidth * (badge ? 0.42 : 0.58);
       addDarkItemSlot(this, x, rowY, columnWidth - 14, height * 0.065, () => { this.selectedItemId = item.id; this.render(); }, item.id === selected?.id);
@@ -988,7 +966,7 @@ export class HomeScene extends Scene {
       ...Object.values(PADDLE_SKINS).map((item) => {
       const owned = profile.ownedPaddles.includes(item.id);
       const equipped = profile.equippedPaddle === item.id;
-      return { ...this.displayItem(item.id, item.name, PADDLE_LORE[item.id] ?? 'Requisitioned, balanced, and rented back to you at a markup.', item.price, owned, equipped, `${item.assetKey}.idle`, profile.coins), ...(ARMORY_TEXTURE[item.id] ? { previewTexture: ARMORY_TEXTURE[item.id] } : {}) };
+      return { ...this.displayItem(item.id, item.name, paddleLore(item.id), item.price, owned, equipped, `${item.assetKey}.idle`, profile.coins), ...(ARMORY_TEXTURE[item.id] ? { previewTexture: ARMORY_TEXTURE[item.id] } : {}) };
       }),
       ...this.exclusiveItemsForCategory(profile, 'paddle'),
     ];
@@ -996,7 +974,7 @@ export class HomeScene extends Scene {
       ...Object.values(BALL_SKINS).map((item) => {
       const owned = profile.ownedBalls.includes(item.id);
       const equipped = profile.equippedBall === item.id;
-      return this.displayItem(item.id, item.name, BALL_LORE[item.id] ?? 'Another small inmate, serving its sentence one rally at a time.', item.price, owned, equipped, item.assetKey, profile.coins);
+      return this.displayItem(item.id, item.name, ballLore(item.id), item.price, owned, equipped, item.assetKey, profile.coins);
       }),
       ...this.exclusiveItemsForCategory(profile, 'ball'),
     ];
@@ -1004,7 +982,7 @@ export class HomeScene extends Scene {
       ...Object.values(COURT_SKINS).map((item) => {
       const owned = profile.ownedCourts.includes(item.id);
       const equipped = profile.equippedCourt === item.id;
-      return this.displayItem(item.id, item.name, COURT_LORE[item.id] ?? 'Another room of the pit with a fresh way to remind you the exit is theoretical.', item.price, owned, equipped, item.assetKey, profile.coins);
+      return this.displayItem(item.id, item.name, courtLore(item.id), item.price, owned, equipped, item.assetKey, profile.coins);
       }),
       ...this.exclusiveItemsForCategory(profile, 'court'),
     ];

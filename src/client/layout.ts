@@ -157,3 +157,18 @@ export function view(scene: Scene): Viewport {
   const height = scene.scale.height;
   return { width, height, cx: width / 2, cy: height / 2, portrait: height >= width };
 }
+
+/** Inner padding for dark/codex panel content — keeps text off card edges. */
+export type PanelContentSpacing = {
+  insetX: number;
+  insetY: number;
+  blockGap: number;
+  lineGap: number;
+};
+
+export function panelContentSpacing(portrait: boolean): PanelContentSpacing {
+  if (portrait) {
+    return { insetX: 20, insetY: 18, blockGap: 10, lineGap: 6 };
+  }
+  return { insetX: 24, insetY: 16, blockGap: 10, lineGap: 6 };
+}

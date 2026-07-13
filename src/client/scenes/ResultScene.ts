@@ -7,7 +7,7 @@ import {
   nextObjectiveHint,
 } from '../../shared/runSummary';
 import { apiSubmitRun } from '../api';
-import { applyMenuCamera, menuPanel, view } from '../layout';
+import { applyMenuCamera, menuPanel, panelContentSpacing, view } from '../layout';
 import { showAchievementToasts } from '../render/achievementToast';
 import { addMenuBackdrop } from '../render/menuBackdrop';
 import { addUiText } from '../render/typography';
@@ -37,7 +37,8 @@ export class ResultScene extends Scene {
     gameAudio.setMode(snapshot.completed ? 'victory' : 'defeat');
     const v = view(this);
     const panel = menuPanel(v, 680, Math.min(520, v.height - 28));
-    const wrap = Math.min(580, panel.width - 48);
+    const spacing = panelContentSpacing(v.portrait);
+    const wrap = Math.min(580, panel.width - spacing.insetX * 2);
 
     addModernPanel(this, panel.cx, panel.cy, panel.width, panel.height);
     addUiText(this, panel.cx, panel.cy - 12, 'SETTLING WITH THE LEDGER…', 'heading', {
@@ -52,32 +53,56 @@ export class ResultScene extends Scene {
     }).setOrigin(0.5).setDepth(2);
     sharpenSceneText(this);
 
+    const measureLine = (
+      text: string,
+      role: 'title' | 'caption' | 'micro' | 'heading' | 'display',
+      extra: Phaser.Types.GameObjects.Text.TextStyle = {},
+      wrapText = true,
+    ) => {
+      const probe = addUiText(this, -10000, -10000, text, role, {
+        align: 'center',
+        ...(wrapText ? { wordWrap: { width: wrap, useAdvancedWrap: true } } : {}),
+        ...extra,
+      });
+      const height = probe.height;
+      probe.destroy();
+      return height;
+    };
+
     const renderSuccess = (
       title: string,
       titleColor: string,
       lines: { text: string; role: 'title' | 'caption' | 'micro' | 'heading'; color: string; bold?: boolean }[],
       buttons: { label: string; action: () => void }[],
     ) => {
-      const lineH = { title: 36, caption: 26, micro: 22, heading: 30 };
+      const lineGap = spacing.lineGap + 2;
       const buttonsH = buttons.length * 52 + Math.max(0, buttons.length - 1) * 12;
-      const bodyH = 48 + lineH.title + lines.reduce((sum, line) => sum + lineH[line.role], 0);
-      const totalH = bodyH + buttonsH + 24;
-      let y = panel.cy - totalH / 2 + 24;
+      const titleH = measureLine(title, 'display', { color: titleColor }, false);
+      let bodyH = spacing.insetY * 2 + titleH + spacing.blockGap;
+      for (const line of lines) {
+        bodyH += measureLine(line.text, line.role, {
+          color: line.color,
+          ...(line.bold ? { fontStyle: 'bold' as const } : {}),
+        }) + lineGap;
+      }
+      if (lines.length > 0) bodyH -= lineGap;
+      const totalH = bodyH + buttonsH + spacing.insetY;
+      let y = panel.cy - totalH / 2 + spacing.insetY;
 
       addUiText(this, panel.cx, y, title, 'display', { color: titleColor }).setOrigin(0.5).setDepth(2);
-      y += lineH.title + 8;
+      y += titleH + spacing.blockGap;
 
       for (const line of lines) {
-        addUiText(this, panel.cx, y, line.text, line.role, {
+        const text = addUiText(this, panel.cx, y, line.text, line.role, {
           color: line.color,
           align: 'center',
-          wordWrap: { width: wrap },
+          wordWrap: { width: wrap, useAdvancedWrap: true },
           ...(line.bold ? { fontStyle: 'bold' as const } : {}),
         }).setOrigin(0.5, 0).setDepth(2);
-        y += lineH[line.role];
+        y += text.height + lineGap;
       }
 
-      y = panel.cy + totalH / 2 - buttonsH + 26;
+      y = panel.cy + totalH / 2 - buttonsH + spacing.insetY + 2;
       for (const button of buttons) {
         this.makeButton(panel.cx, y, button.label, button.action);
         y += 52;

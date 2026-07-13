@@ -5,7 +5,7 @@ import { gameState } from '../state';
 import { applyMenuCamera, bookLayout, panelContentSpacing, type BookLayout, view } from '../layout';
 import { addUiText, fitUiTextWidth, uiScale } from '../render/typography';
 import { addMenuBackdrop, hasMenuBackdropImage } from '../render/menuBackdrop';
-import { resolveAtlasFrame } from '../render/atlasFrame';
+import { addAtlasImage } from '../render/atlasFrame';
 import { addBookButton, addBookPage, addBookSpread, BOOK, sharpenSceneText, UI } from '../render/theme';
 import { gameAudio } from '../audio';
 
@@ -217,11 +217,12 @@ export class TrophyScene extends Scene {
     for (const achievement of achievements) {
       if (categoryGap > 0 && col === 0 && prevCategory && achievement.category !== prevCategory) y += categoryGap;
       const complete = unlocked.has(achievement.id);
-      const icon = this.add.image(x, y, 'game-atlas', resolveAtlasFrame(this, achievement.iconAssetKey)).setDepth(3).setInteractive({ useHandCursor: true });
+      const icon = addAtlasImage(this, x, y, achievement.iconAssetKey, iconSize, 3, undefined, { knockout: true })
+        .setInteractive({ useHandCursor: true });
       this.bindAchievementIcon(icon, iconSize, () => this.showAchievement(achievement, complete));
       if (!complete) icon.setTint(0x64748b).setAlpha(0.58);
       const labelColor = photoPortrait
-        ? (complete ? UI.cream : UI.muted)
+        ? (complete ? UI.cream : '#c4b5a0')
         : (complete ? UI.ink : '#4a3426');
       const label = addUiText(this, x, y + iconSize / 2 + 6, achievement.name, 'micro', {
         color: labelColor,
@@ -278,7 +279,16 @@ export class TrophyScene extends Scene {
     card.fillRoundedRect(-panelW / 2, -panelH / 2, panelW, panelH, 12);
     card.lineStyle(2, complete ? BOOK.brass : 0x64748b, 1);
     card.strokeRoundedRect(-panelW / 2, -panelH / 2, panelW, panelH, 12);
-    const icon = this.add.image(-panelW / 2 + spacing.insetX + 40, -panelH / 2 + spacing.insetY + 40, 'game-atlas', resolveAtlasFrame(this, achievement.iconAssetKey)).setDisplaySize(80, 80);
+    const icon = addAtlasImage(
+      this,
+      -panelW / 2 + spacing.insetX + 40,
+      -panelH / 2 + spacing.insetY + 40,
+      achievement.iconAssetKey,
+      80,
+      3,
+      undefined,
+      { knockout: true },
+    );
     if (!complete) icon.setTint(0x64748b);
     const textLeft = -panelW / 2 + spacing.insetX + 96;
     const status = addUiText(this, textLeft, -panelH / 2 + spacing.insetY + 8, complete ? 'UNLOCKED' : 'LOCKED', 'caption', { fontStyle: 'bold', color: complete ? UI.success : UI.accent });

@@ -136,7 +136,9 @@ export function addPlayerStatus(
 ) {
   const align = opts.align ?? 'center';
   const depth = opts.depth ?? 3;
-  const displayName = profile.isGuest ? 'Guest' : profile.username;
+  const displayName = profile.isGuest
+    ? 'Guest'
+    : profile.username.trim().replace(/_+/g, ' ').replace(/\s+/g, ' ') || profile.username;
   const username = addUiText(scene, 0, 0, displayName, 'caption', { color: profile.isGuest ? UI.goldSoft : UI.muted }).setOrigin(0, 0.5);
   const coinSize = COIN_ICON_SIZE;
   const coin = scene.add.image(0, 0, 'game-atlas', COIN_FRAME).setDisplaySize(coinSize, coinSize);

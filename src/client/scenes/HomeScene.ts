@@ -1,5 +1,4 @@
 import { Scene } from 'phaser';
-import type Phaser from 'phaser';
 import { ARENA_RULES, CONTRACTS, ENEMY_ARCHETYPES } from '../../shared/daily';
 import {
   buildDailyExclusiveSnapshot,
@@ -593,11 +592,13 @@ export class HomeScene extends Scene {
   private drawBountyPreviewMat(x: number, y: number, size: number) {
     const g = this.add.graphics().setDepth(2);
     const radius = size * 0.52;
-    g.fillStyle(0xf8f0dc, 0.12);
+    g.fillStyle(0xf8f0dc, 0.22);
     g.fillCircle(x, y, radius);
-    g.fillStyle(0xf5d878, 0.08);
-    g.fillCircle(x, y, radius * 0.72);
-    g.lineStyle(1.5, 0xf5d878, 0.38);
+    g.fillStyle(0xf5d878, 0.14);
+    g.fillCircle(x, y, radius * 0.78);
+    g.fillStyle(0x1a2830, 0.35);
+    g.fillCircle(x, y, radius * 0.62);
+    g.lineStyle(2, 0xf5d878, 0.55);
     g.strokeCircle(x, y, radius);
   }
 
@@ -644,25 +645,13 @@ export class HomeScene extends Scene {
     const def = DAILY_EXCLUSIVES[exclusiveId];
     const frame = this.exclusivePreviewFrame(def);
     // Keep locked art readable — lock badge carries the locked state.
-    const alpha = owned ? 1 : 0.92;
-    let image: Phaser.GameObjects.Image | Phaser.GameObjects.Graphics | undefined;
     if (frame.courtId) {
       const court = COURT_SKINS[frame.courtId] ?? resolveCourtSkin(frame.courtId);
       if (court) {
-        image = addCourtPreview(this, court, x, y, size, 3, alpha);
+        addCourtPreview(this, court, x, y, size, 3, 1);
       }
     } else if (frame.frame) {
-      image = addAtlasImage(this, x, y, frame.frame, size, 3, undefined, { knockout: true }).setAlpha(alpha);
-    }
-    if (!owned && image && !reducedMotion()) {
-      this.tweens.add({
-        targets: image,
-        alpha: { from: 0.84, to: 1 },
-        yoyo: true,
-        repeat: -1,
-        duration: 1100,
-        ease: 'Sine.InOut',
-      });
+      addAtlasImage(this, x, y, frame.frame, size, 3, undefined, { knockout: true });
     }
     if (!owned) {
       this.drawLockBadge(x, y, size);
@@ -840,7 +829,8 @@ export class HomeScene extends Scene {
       const court = COURT_SKINS[item.id] ?? resolveCourtSkin(item.id);
       if (court) return addCourtPreview(this, court, x, y, size, 2);
     }
-    return addAtlasImage(this, x, y, item.frame, size, 2);
+    // Runtime knockout covers any LoRA plate that still ships opaque blacks.
+    return addAtlasImage(this, x, y, item.frame, size, 2, undefined, { knockout: true });
   }
 
   private shopItems(profile: PlayerProfile): ShopDisplayItem[] {

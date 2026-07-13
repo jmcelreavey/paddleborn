@@ -821,7 +821,8 @@ export class RunEngine {
       );
       const newBand = this.rallyHeatBand();
       ball.vx = Math.abs(ball.vx);
-      ball.vy += paddleOffset(ball, this.player) * 2.5;
+      const curve = 1 + this.stack('curveball') * 0.1;
+      ball.vy += paddleOffset(ball, this.player) * 2.5 * curve;
       const ballHeatBand = ball.heatSpeedBand ?? 0;
       if (newBand > ballHeatBand) {
         const speedMultiplier = (1 + newBand * 0.05) / (1 + ballHeatBand * 0.05);

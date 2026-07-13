@@ -53,6 +53,9 @@ const WEAPON_KIND_BY_PADDLE_ID: Record<string, WeaponKind> = {
 
 /** Resolve strike/idle family from paddle skin id (shop or daily exclusive). */
 export function weaponKindForPaddleId(paddleId: string): WeaponKind {
-  const bare = paddleId.startsWith('daily.') ? paddleId.slice('daily.'.length) : paddleId;
+  // Real exclusives are `daily.exclusive.ledgerblade`; older traces used `daily.ledgerblade`.
+  const bare = paddleId
+    .replace(/^daily\.exclusive\./, '')
+    .replace(/^daily\./, '');
   return WEAPON_KIND_BY_PADDLE_ID[bare] ?? WEAPON_KIND_BY_PADDLE_ID[paddleId] ?? 'sword';
 }

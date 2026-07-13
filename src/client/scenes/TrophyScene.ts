@@ -4,7 +4,7 @@ import { ACHIEVEMENTS, type AchievementDef } from '../../shared/achievements';
 import { gameState } from '../state';
 import { applyMenuCamera, bookLayout, panelContentSpacing, type BookLayout, view } from '../layout';
 import { addUiText, fitUiTextWidth, uiScale } from '../render/typography';
-import { addMenuBackdrop } from '../render/menuBackdrop';
+import { addMenuBackdrop, hasMenuBackdropImage } from '../render/menuBackdrop';
 import { resolveAtlasFrame } from '../render/atlasFrame';
 import { addBookButton, addBookPage, addBookSpread, BOOK, sharpenSceneText, UI } from '../render/theme';
 import { gameAudio } from '../audio';
@@ -13,7 +13,7 @@ const DESKTOP_LEFT_PAGE_CX = 217;
 const DESKTOP_RIGHT_PAGE_CX = 573;
 const DESKTOP_COLS_PER_PAGE = 4;
 const DESKTOP_COL_GAP = 72;
-const DESKTOP_ROW_GAP = 68;
+const DESKTOP_ROW_GAP = 76;
 const DESKTOP_ICON_SIZE = 40;
 const DESKTOP_GRID_TOP = 128;
 const DESKTOP_TITLE_Y = 72;
@@ -97,7 +97,7 @@ export class TrophyScene extends Scene {
     const gridSpan = layout.width - sidePad * 2;
     const colGap = cols <= 1 ? gridSpan : gridSpan / (cols - 1);
     const iconSize = Math.round(Math.min(52, Math.max(42, layout.height * 0.038)) * Math.min(scale, 1.12));
-    const rowHeight = iconSize + Math.round(34 * scale);
+    const rowHeight = iconSize + Math.round(44 * scale);
     const titleBlock = 52;
     const closeBtnH = 40;
     const bottomMargin = 36;
@@ -131,6 +131,9 @@ export class TrophyScene extends Scene {
     pageCount = Math.max(1, Math.ceil(ACHIEVEMENTS.length / metrics.itemsPerPage));
     this.vaultPage = Math.min(this.vaultPage, pageCount - 1);
     const pageItems = ACHIEVEMENTS.slice(this.vaultPage * metrics.itemsPerPage, this.vaultPage * metrics.itemsPerPage + metrics.itemsPerPage);
+    const photoPortrait = hasMenuBackdropImage(this);
+    const titleColor = photoPortrait ? UI.cream : BOOK.ink;
+    const mutedColor = photoPortrait ? UI.muted : UI.inkMuted;
 
     const pageRows = Math.ceil(pageItems.length / metrics.cols);
     const gridHeight = pageRows * metrics.rowHeight;
@@ -142,10 +145,11 @@ export class TrophyScene extends Scene {
     const navY = gridTop + gridHeight + metrics.sectionGap + metrics.navBlock / 2;
     const closeY = contentTop + contentHeight - metrics.bottomMargin - metrics.closeBtnH / 2;
 
-    addUiText(this, layout.centerX, titleY, 'RELIC VAULT', 'title', { color: BOOK.ink }).setOrigin(0.5).setDepth(3);
+    const title = addUiText(this, layout.centerX, titleY, 'RELIC VAULT', 'title', { color: titleColor }).setOrigin(0.5).setDepth(3);
+    if (photoPortrait) title.setStroke('#05060a', 4).setShadow(0, 2, '#05060a', 4, true, true);
     if (unlocked.size === 0) {
       addUiText(this, layout.centerX, titleY + 28, 'Shelves empty. Tap a dim relic to read what the pit demands.', 'micro', {
-        color: UI.inkMuted,
+        color: mutedColor,
         align: 'center',
         wordWrap: { width: layout.width - 72 },
       }).setOrigin(0.5, 0).setDepth(3);
@@ -161,6 +165,7 @@ export class TrophyScene extends Scene {
       unlocked,
       metrics.labelWidth,
       10,
+      photoPortrait,
     );
 
     if (pageCount > 1) {
@@ -168,7 +173,7 @@ export class TrophyScene extends Scene {
         this.vaultPage = Math.max(0, this.vaultPage - 1);
         this.render();
       }, 88, 36, this.vaultPage === 0);
-      addUiText(this, layout.centerX, navY, `${this.vaultPage + 1}/${pageCount}`, 'caption', { color: UI.inkMuted }).setOrigin(0.5).setDepth(3);
+      addUiText(this, layout.centerX, navY, `${this.vaultPage + 1}/${pageCount}`, 'caption', { color: mutedColor }).setOrigin(0.5).setDepth(3);
       addBookButton(this, layout.centerX + 96, navY, 'Next', () => {
         this.vaultPage = Math.min(pageCount - 1, this.vaultPage + 1);
         this.render();
@@ -202,6 +207,7 @@ export class TrophyScene extends Scene {
     unlocked: Set<string>,
     labelWidth = colGap - 10,
     categoryGap = 0,
+    photoPortrait = false,
   ) {
     const gridLeft = pageCenterX - ((cols - 1) * colGap) / 2;
     let col = 0;
@@ -214,13 +220,19 @@ export class TrophyScene extends Scene {
       const icon = this.add.image(x, y, 'game-atlas', resolveAtlasFrame(this, achievement.iconAssetKey)).setDepth(3).setInteractive({ useHandCursor: true });
       this.bindAchievementIcon(icon, iconSize, () => this.showAchievement(achievement, complete));
       if (!complete) icon.setTint(0x64748b).setAlpha(0.58);
-      fitUiTextWidth(
-        addUiText(this, x, y + iconSize / 2 + 8, achievement.name, 'micro', {
-          color: complete ? UI.ink : UI.inkMuted,
-          align: 'center',
-        }),
-        labelWidth,
-      ).setOrigin(0.5, 0).setDepth(3);
+      const labelColor = photoPortrait
+        ? (complete ? UI.cream : UI.muted)
+        : (complete ? UI.ink : '#4a3426');
+      const label = addUiText(this, x, y + iconSize / 2 + 6, achievement.name, 'micro', {
+        color: labelColor,
+        align: 'center',
+        wordWrap: { width: labelWidth, useAdvancedWrap: true },
+      }).setOrigin(0.5, 0).setDepth(3);
+      if (photoPortrait) label.setStroke('#05060a', 3).setShadow(0, 1, '#05060a', 2, true, true);
+      // Prefer wrap over shrinking long names into dust.
+      if (label.width > labelWidth && label.height <= 18) {
+        fitUiTextWidth(label, labelWidth, 0.82);
+      }
       prevCategory = achievement.category;
       col += 1;
       if (col >= cols) {

@@ -164,11 +164,6 @@ function hilt(s, cx, topY, len, ramp, style) {
   // pommel
   s.disc(cx + 0.5, guardY + 18, 3.5, g[1]); s.dot(cx - 1, guardY + 17, g[3]); if (style.pommelGem) s.dot(cx + 0.5, guardY + 18, style.pommelGem);
 }
-function houseStamp(s, x, y) {
-  s.rect(x, y, 10, 8, PAL.brass[1]); s.rect(x + 1, y + 1, 8, 6, PAL.bone[2]);
-  for (let i = 0; i < 3; i += 1) s.hline(y + 2 + i * 2, x + 2, x + 7, PAL.ink, 0.7);
-  s.dot(x + 5, y + 4, PAL.red[3]);
-}
 function woodShaft(s, cx, top, len, w = 6) {
   s.rect(cx - Math.floor(w / 2), top, w, len, PAL.wood[0]);
   s.rect(cx - Math.floor(w / 2) + 1, top + 1, w - 2, len - 2, PAL.wood[1]);
@@ -222,7 +217,6 @@ function drawWeapon(s, kind, ramp, pose, p = 0, strikePhase = 0) {
     } else {
       drawBlade(cx - Math.floor(thick / 2), topY, len, thick);
       hilt(s, cx, topY, len, ramp, weaponHilt(kind));
-      if (kind !== 'rapier') houseStamp(s, cx - 15, topY + 14);
       if (kind === 'rapier') { s.ring(cx, topY + len + 8, 9, PAL.cyan[2], 0.85); for (let k = 0; k < 4; k += 1) s.dot(cx - 8 + k * 5, topY + len + 8, PAL.cyan[3], 0.7); }
       if (kind === 'rapier' && pose === 'idle') s.disc(cx - 14, 18 + Math.round(pulse * 4), 1.5, PAL.cyan[4], 0.85);
       if (kind === 'greatsword') { runeBand(s, cx - 10, topY + 10, 20, ramp); s.gem(cx, topY + 6, 2, PAL.gold); }
@@ -232,20 +226,21 @@ function drawWeapon(s, kind, ramp, pose, p = 0, strikePhase = 0) {
   } else if (kind === 'axe') {
     const shift = strike ? 6 + phaseT * 20 : recover ? -4 - strikePhase * 3 : 0;
     const drop = strike ? phaseT * 10 : 0;
-    woodShaft(s, 32 + shift, 12 + drop, 46 - drop, 7);
-    s.rect(28 + shift, 28 + drop, 10, 4, PAL.brass[1]); s.hline(30 + drop, 29 + shift, 37 + shift, PAL.gold[2]);
-    s.tri(31 + shift, 4 + drop, 4 + shift, 14 + drop, 31 + shift, 36 + drop, PAL.iron[0]);
-    s.tri(31 + shift, 4 + drop, 4 + shift, 14 + drop, 18 + shift, 14 + drop, PAL.iron[2]);
-    s.tri(33 + shift, 4 + drop, 60 + shift, 14 + drop, 33 + shift, 36 + drop, PAL.iron[0]);
-    s.tri(33 + shift, 4 + drop, 60 + shift, 14 + drop, 46 + shift, 14 + drop, PAL.iron[1]);
-    s.rect(29 + shift, 4 + drop, 8, 30, PAL.iron[2]); s.vline(33 + shift, 6 + drop, 32 + drop, PAL.steel[4], 0.5);
-    s.line(14 + shift, 12 + drop, 24 + shift, 22 + drop, PAL.fire[3], 0.75 + 0.25 * pulse);
-    s.line(50 + shift, 12 + drop, 40 + shift, 22 + drop, PAL.fire[3], 0.75 + 0.25 * pulse);
-    s.line(33 + shift, 6 + drop, 33 + shift, 30 + drop, PAL.fire[4], 0.35 + pulse * 0.25);
-    houseStamp(s, 24 + shift, 40 + drop);
-    runeBand(s, 24 + shift, 34 + drop, 16, PAL.fire);
+    // Thin haft — avoid a fat central “sword blade” that reads as Iron at 32px.
+    woodShaft(s, 32 + shift, 16 + drop, 42 - drop, 5);
+    s.rect(29 + shift, 14 + drop, 6, 8, PAL.brass[1]); s.hline(16 + drop, 29 + shift, 35 + shift, PAL.gold[2]);
+    // Wide crescent bits
+    s.tri(30 + shift, 6 + drop, 1 + shift, 18 + drop, 30 + shift, 36 + drop, ramp[0]);
+    s.tri(30 + shift, 8 + drop, 8 + shift, 18 + drop, 30 + shift, 32 + drop, ramp[2]);
+    s.tri(34 + shift, 6 + drop, 63 + shift, 18 + drop, 34 + shift, 36 + drop, ramp[0]);
+    s.tri(34 + shift, 8 + drop, 56 + shift, 18 + drop, 34 + shift, 32 + drop, ramp[1]);
+    s.rect(30 + shift, 4 + drop, 4, 8, ramp[2]);
+    s.vline(32 + shift, 8 + drop, 34 + drop, PAL.steel[4], 0.45);
+    s.line(8 + shift, 12 + drop, 26 + shift, 24 + drop, PAL.fire[3], 0.75 + 0.25 * pulse);
+    s.line(56 + shift, 12 + drop, 38 + shift, 24 + drop, PAL.fire[3], 0.75 + 0.25 * pulse);
+    runeBand(s, 24 + shift, 38 + drop, 16, PAL.fire);
     if (strike && phaseT > 0.45) { s.glow(32 + shift, 16 + drop, 18 + phaseT * 12, PAL.fire[3], 0.55); s.rect(4, 38 + drop, 56, 8, PAL.fire[2], 0.35 + phaseT * 0.35); }
-    if (pose === 'idle') { s.dot(12 + shift, 24 + Math.round(pulse * 4), PAL.fire[3], 0.85); s.dot(52 + shift, 22 + Math.round((1 - pulse) * 4), PAL.fire[4], 0.75); }
+    if (pose === 'idle') { s.dot(10 + shift, 22 + Math.round(pulse * 4), PAL.fire[3], 0.85); s.dot(54 + shift, 20 + Math.round((1 - pulse) * 4), PAL.fire[4], 0.75); }
     if (pose === 'ability') { s.glow(32, 18, 24, PAL.fire[3], 0.55); s.rect(6, 42, 52, 10, PAL.fire[2], 0.75); }
     if (pose === 'slow') { s.rect(6, 18, 52, 5, PAL.cyan[3], 0.55); }
   } else if (kind === 'hammer') {
@@ -358,10 +353,9 @@ const WEAPON_SKINS = [
   ['paddle.daily.notice', PAL.cyan, 'lance'], ['paddle.daily.summons', PAL.pink, 'rapier'], ['paddle.daily.seizure', PAL.red, 'scythe'],
   ['paddle.daily.receivership', PAL.moss, 'hammer'],
 ];
-// Weapons always use procedural idle art. LoRA weapon tiles are frequently
-// sword-shaped trash that flicker against kind-correct procedural frames.
+// Weapon idle can use LoRA/Grok plates when both frames exist; strike/recover stay procedural.
 for (const [key, ramp, kind] of WEAPON_SKINS) {
-  addAnim(`${key}.idle`, 2, (s, f, n) => drawWeapon(s, kind, ramp, 'idle', f / n));
+  addAnimFromLora(`${key}.idle`, 2, (s, f, n) => drawWeapon(s, kind, ramp, 'idle', f / n), 0.9);
   addAnim(`${key}.strike`, 6, (s, f) => drawWeapon(s, kind, ramp, 'strike', 0, f));
   addAnim(`${key}.recover`, 3, (s, f) => drawWeapon(s, kind, ramp, 'recover', 0, f));
   for (const pose of ['slow', 'ability']) addSprite(`${key}.${pose}`, (s) => drawWeapon(s, kind, ramp, pose));
@@ -626,7 +620,10 @@ function drawRune(s, id) {
   s.outline(PAL.ink);
 }
 for (const id of ['rune.vitality', 'rune.coinMagnet', 'rune.fortune', 'rune.paddleReach', 'rune.rallyHeat', 'rune.petCooldown']) {
-  addSprite(id, (s) => drawRune(s, id));
+  addAnimFromLora(id, 2, (s, f) => {
+    drawRune(s, id);
+    if (f === 1) s.glow(32, 32, 10, PAL.gold[3], 0.22);
+  }, 0.86);
 }
 
 function drawLogoPaddle(s) {

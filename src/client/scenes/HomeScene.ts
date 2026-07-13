@@ -631,12 +631,17 @@ export class HomeScene extends Scene {
     if (playerIsGuest()) {
       addUiText(this, 398, 50, 'Sign in to keep your hoard', 'micro', { color: UI.goldSoft }).setOrigin(0.5);
     }
+    const tabCount = SHOP_CATEGORIES.length;
+    const tabAreaLeft = 48;
+    const tabAreaRight = 752;
+    const tabGap = (tabAreaRight - tabAreaLeft) / tabCount;
+    const tabW = Math.min(112, Math.floor(tabGap) - 8);
     SHOP_CATEGORIES.forEach(([category, label], index) => {
-      addDarkButton(this, 56 + index * 118, 88, label, () => this.turnPage(() => {
+      addDarkButton(this, tabAreaLeft + tabGap * (index + 0.5), 88, label, () => this.turnPage(() => {
         this.category = category;
         this.selectedItemId = null;
         this.shopPage = 0;
-      }), 108, 34, this.busy, category === this.category, true);
+      }), tabW, 34, this.busy, category === this.category, true);
     });
     const items = this.shopItems(profile);
     const pageCount = Math.max(1, Math.ceil(items.length / 6));
@@ -677,13 +682,14 @@ export class HomeScene extends Scene {
       addDarkItemSlot(this, listSlotCenterX, rowY, listSlotW, 36, () => { this.selectedItemId = item.id; this.render(); }, item.id === selected?.id);
       this.drawItemPreview(item, 566, rowY, 32);
       const badge = this.shopItemBadge(item);
-      const nameMaxWidth = listSlotRight - 16 - listNameX - (badge ? 58 : 0);
-      if (badge) {
-        addUiText(this, listSlotRight - 16, rowY, badge.label, 'micro', { color: badge.color, fontStyle: 'bold' }).setOrigin(1, 0.5).setDepth(4);
-      }
+      const badgeText = badge
+        ? addUiText(this, listSlotRight - 12, rowY, badge.label, 'micro', { color: badge.color, fontStyle: 'bold' }).setOrigin(1, 0.5).setDepth(4)
+        : undefined;
+      const badgeReserve = badgeText ? badgeText.width + 12 : 0;
       fitUiTextWidth(
         addUiText(this, listNameX, rowY, item.name, 'caption', { color: UI.cream }),
-        nameMaxWidth,
+        Math.max(36, listSlotRight - 12 - listNameX - badgeReserve),
+        0.7,
       ).setOrigin(0, 0.5).setDepth(4);
     });
     if (pageCount > 1) {
@@ -752,15 +758,16 @@ export class HomeScene extends Scene {
       const slotRight = x + (columnWidth - 14) / 2 - 10;
       const nameX = x - columnWidth * 0.11;
       const badge = this.shopItemBadge(item);
-      const nameMaxWidth = columnWidth * (badge ? 0.42 : 0.58);
       addDarkItemSlot(this, x, rowY, columnWidth - 14, height * 0.065, () => { this.selectedItemId = item.id; this.render(); }, item.id === selected?.id);
       this.drawItemPreview(item, x - columnWidth * 0.3, rowY, Math.min(72, height * 0.055));
-      if (badge) {
-        addUiText(this, slotRight, rowY, badge.label, 'micro', { color: badge.color, fontStyle: 'bold' }).setOrigin(1, 0.5).setDepth(4);
-      }
+      const badgeText = badge
+        ? addUiText(this, slotRight, rowY, badge.label, 'micro', { color: badge.color, fontStyle: 'bold' }).setOrigin(1, 0.5).setDepth(4)
+        : undefined;
+      const badgeReserve = badgeText ? badgeText.width + 10 : 0;
       fitUiTextWidth(
         addUiText(this, nameX, rowY, item.name, 'caption', { color: UI.cream }),
-        nameMaxWidth,
+        Math.max(40, slotRight - nameX - badgeReserve),
+        0.7,
       ).setOrigin(0, 0.5).setDepth(4);
     });
     if (pageCount > 1) {

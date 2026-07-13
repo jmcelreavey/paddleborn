@@ -420,8 +420,12 @@ export function addDarkButton(
     drawRoundedStroke(bg, 0, 0, width, height, 8, strokeColor, selected ? 2 : 1.25, disabled ? 0.45 : 0.9);
   };
   draw();
-  const text = addUiText(scene, 0, 0, label, 'buttonTitle', { color: disabled ? '#718087' : UI.cream, align: 'center' }).setOrigin(0.5);
-  fitUiTextWidth(text, width - 20);
+  const text = addUiText(scene, 0, 0, label, tab ? 'caption' : 'buttonTitle', {
+    color: disabled ? '#718087' : UI.cream,
+    align: 'center',
+    fontStyle: 'bold',
+  }).setOrigin(0.5);
+  fitUiTextWidth(text, width - (tab ? 14 : 20), tab ? 0.72 : 0.55);
   container.add([bg, text]);
   if (!disabled) {
     const hit = scene.add.rectangle(0, 0, width, Math.max(height, 52), 0xffffff, 0.001).setInteractive({ useHandCursor: true });

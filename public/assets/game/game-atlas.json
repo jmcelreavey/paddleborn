@@ -16640,9 +16640,49 @@
         "h": 64
       }
     },
-    "rune.coinMagnet": {
+    "rune.vitality_1": {
       "frame": {
         "x": 0,
+        "y": 3328,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "rune.coinMagnet": {
+      "frame": {
+        "x": 64,
+        "y": 3328,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "rune.coinMagnet_1": {
+      "frame": {
+        "x": 128,
         "y": 3328,
         "w": 64,
         "h": 64
@@ -16662,7 +16702,27 @@
     },
     "rune.fortune": {
       "frame": {
-        "x": 64,
+        "x": 192,
+        "y": 3328,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "rune.fortune_1": {
+      "frame": {
+        "x": 256,
         "y": 3328,
         "w": 64,
         "h": 64
@@ -16682,7 +16742,27 @@
     },
     "rune.paddleReach": {
       "frame": {
-        "x": 128,
+        "x": 320,
+        "y": 3328,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "rune.paddleReach_1": {
+      "frame": {
+        "x": 384,
         "y": 3328,
         "w": 64,
         "h": 64
@@ -16702,7 +16782,27 @@
     },
     "rune.rallyHeat": {
       "frame": {
-        "x": 192,
+        "x": 448,
+        "y": 3328,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "rune.rallyHeat_1": {
+      "frame": {
+        "x": 512,
         "y": 3328,
         "w": 64,
         "h": 64
@@ -16722,7 +16822,27 @@
     },
     "rune.petCooldown": {
       "frame": {
-        "x": 256,
+        "x": 576,
+        "y": 3328,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "rune.petCooldown_1": {
+      "frame": {
+        "x": 640,
         "y": 3328,
         "w": 64,
         "h": 64
@@ -16742,7 +16862,7 @@
     },
     "ui.logo": {
       "frame": {
-        "x": 320,
+        "x": 704,
         "y": 3328,
         "w": 64,
         "h": 64
@@ -16762,7 +16882,7 @@
     },
     "ui.menu.standard": {
       "frame": {
-        "x": 384,
+        "x": 768,
         "y": 3328,
         "w": 64,
         "h": 64
@@ -16782,7 +16902,7 @@
     },
     "ui.menu.daily": {
       "frame": {
-        "x": 448,
+        "x": 832,
         "y": 3328,
         "w": 64,
         "h": 64
@@ -16802,7 +16922,7 @@
     },
     "ui.menu.shop": {
       "frame": {
-        "x": 512,
+        "x": 896,
         "y": 3328,
         "w": 64,
         "h": 64
@@ -16822,7 +16942,7 @@
     },
     "ui.menu.board": {
       "frame": {
-        "x": 576,
+        "x": 960,
         "y": 3328,
         "w": 64,
         "h": 64
@@ -16842,8 +16962,8 @@
     },
     "ui.menu.trophy": {
       "frame": {
-        "x": 640,
-        "y": 3328,
+        "x": 0,
+        "y": 3392,
         "w": 64,
         "h": 64
       },
@@ -16862,8 +16982,8 @@
     },
     "ui.coin": {
       "frame": {
-        "x": 704,
-        "y": 3328,
+        "x": 64,
+        "y": 3392,
         "w": 64,
         "h": 64
       },
@@ -16882,8 +17002,8 @@
     },
     "ui.category.paddle": {
       "frame": {
-        "x": 768,
-        "y": 3328,
+        "x": 128,
+        "y": 3392,
         "w": 64,
         "h": 64
       },
@@ -16902,8 +17022,8 @@
     },
     "ui.category.ball": {
       "frame": {
-        "x": 832,
-        "y": 3328,
+        "x": 192,
+        "y": 3392,
         "w": 64,
         "h": 64
       },
@@ -16922,8 +17042,8 @@
     },
     "ui.category.court": {
       "frame": {
-        "x": 896,
-        "y": 3328,
+        "x": 256,
+        "y": 3392,
         "w": 64,
         "h": 64
       },
@@ -16942,8 +17062,8 @@
     },
     "ui.category.familiar": {
       "frame": {
-        "x": 960,
-        "y": 3328,
+        "x": 320,
+        "y": 3392,
         "w": 64,
         "h": 64
       },
@@ -16962,7 +17082,7 @@
     },
     "ui.category.upgrade": {
       "frame": {
-        "x": 0,
+        "x": 384,
         "y": 3392,
         "w": 64,
         "h": 64
@@ -16982,7 +17102,7 @@
     },
     "court.midnight": {
       "frame": {
-        "x": 64,
+        "x": 448,
         "y": 3392,
         "w": 64,
         "h": 64
@@ -17002,7 +17122,7 @@
     },
     "court.synthwave": {
       "frame": {
-        "x": 128,
+        "x": 512,
         "y": 3392,
         "w": 64,
         "h": 64
@@ -17022,7 +17142,7 @@
     },
     "court.terminal": {
       "frame": {
-        "x": 192,
+        "x": 576,
         "y": 3392,
         "w": 64,
         "h": 64
@@ -17042,7 +17162,7 @@
     },
     "court.sunset": {
       "frame": {
-        "x": 256,
+        "x": 640,
         "y": 3392,
         "w": 64,
         "h": 64
@@ -17062,7 +17182,7 @@
     },
     "court.deep": {
       "frame": {
-        "x": 320,
+        "x": 704,
         "y": 3392,
         "w": 64,
         "h": 64
@@ -17082,7 +17202,7 @@
     },
     "court.frost": {
       "frame": {
-        "x": 384,
+        "x": 768,
         "y": 3392,
         "w": 64,
         "h": 64
@@ -17102,7 +17222,7 @@
     },
     "court.fungal": {
       "frame": {
-        "x": 448,
+        "x": 832,
         "y": 3392,
         "w": 64,
         "h": 64
@@ -17122,7 +17242,7 @@
     },
     "court.celestial": {
       "frame": {
-        "x": 512,
+        "x": 896,
         "y": 3392,
         "w": 64,
         "h": 64
@@ -17142,7 +17262,7 @@
     },
     "court.crypt": {
       "frame": {
-        "x": 576,
+        "x": 960,
         "y": 3392,
         "w": 64,
         "h": 64
@@ -17162,126 +17282,6 @@
     },
     "court.garnet": {
       "frame": {
-        "x": 640,
-        "y": 3392,
-        "w": 64,
-        "h": 64
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 64,
-        "h": 64
-      },
-      "sourceSize": {
-        "w": 64,
-        "h": 64
-      }
-    },
-    "court.wick": {
-      "frame": {
-        "x": 704,
-        "y": 3392,
-        "w": 64,
-        "h": 64
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 64,
-        "h": 64
-      },
-      "sourceSize": {
-        "w": 64,
-        "h": 64
-      }
-    },
-    "court.moor": {
-      "frame": {
-        "x": 768,
-        "y": 3392,
-        "w": 64,
-        "h": 64
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 64,
-        "h": 64
-      },
-      "sourceSize": {
-        "w": 64,
-        "h": 64
-      }
-    },
-    "court.rust": {
-      "frame": {
-        "x": 832,
-        "y": 3392,
-        "w": 64,
-        "h": 64
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 64,
-        "h": 64
-      },
-      "sourceSize": {
-        "w": 64,
-        "h": 64
-      }
-    },
-    "court.thorn": {
-      "frame": {
-        "x": 896,
-        "y": 3392,
-        "w": 64,
-        "h": 64
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 64,
-        "h": 64
-      },
-      "sourceSize": {
-        "w": 64,
-        "h": 64
-      }
-    },
-    "court.ink": {
-      "frame": {
-        "x": 960,
-        "y": 3392,
-        "w": 64,
-        "h": 64
-      },
-      "rotated": false,
-      "trimmed": false,
-      "spriteSourceSize": {
-        "x": 0,
-        "y": 0,
-        "w": 64,
-        "h": 64
-      },
-      "sourceSize": {
-        "w": 64,
-        "h": 64
-      }
-    },
-    "court.verdict": {
-      "frame": {
         "x": 0,
         "y": 3456,
         "w": 64,
@@ -17300,7 +17300,7 @@
         "h": 64
       }
     },
-    "court.ash": {
+    "court.wick": {
       "frame": {
         "x": 64,
         "y": 3456,
@@ -17320,7 +17320,7 @@
         "h": 64
       }
     },
-    "court.storm": {
+    "court.moor": {
       "frame": {
         "x": 128,
         "y": 3456,
@@ -17340,7 +17340,7 @@
         "h": 64
       }
     },
-    "court.bazaar": {
+    "court.rust": {
       "frame": {
         "x": 192,
         "y": 3456,
@@ -17360,7 +17360,7 @@
         "h": 64
       }
     },
-    "court.canal": {
+    "court.thorn": {
       "frame": {
         "x": 256,
         "y": 3456,
@@ -17380,7 +17380,7 @@
         "h": 64
       }
     },
-    "court.echo": {
+    "court.ink": {
       "frame": {
         "x": 320,
         "y": 3456,
@@ -17400,7 +17400,7 @@
         "h": 64
       }
     },
-    "court.gravel": {
+    "court.verdict": {
       "frame": {
         "x": 384,
         "y": 3456,
@@ -17420,7 +17420,7 @@
         "h": 64
       }
     },
-    "court.hollow": {
+    "court.ash": {
       "frame": {
         "x": 448,
         "y": 3456,
@@ -17440,7 +17440,7 @@
         "h": 64
       }
     },
-    "court.pillar": {
+    "court.storm": {
       "frame": {
         "x": 512,
         "y": 3456,
@@ -17460,7 +17460,7 @@
         "h": 64
       }
     },
-    "court.sigil": {
+    "court.bazaar": {
       "frame": {
         "x": 576,
         "y": 3456,
@@ -17480,7 +17480,7 @@
         "h": 64
       }
     },
-    "court.daily.clerk": {
+    "court.canal": {
       "frame": {
         "x": 640,
         "y": 3456,
@@ -17500,7 +17500,7 @@
         "h": 64
       }
     },
-    "court.daily.auditor": {
+    "court.echo": {
       "frame": {
         "x": 704,
         "y": 3456,
@@ -17520,7 +17520,7 @@
         "h": 64
       }
     },
-    "court.daily.holding": {
+    "court.gravel": {
       "frame": {
         "x": 768,
         "y": 3456,
@@ -17540,7 +17540,7 @@
         "h": 64
       }
     },
-    "court.daily.chamber": {
+    "court.hollow": {
       "frame": {
         "x": 832,
         "y": 3456,
@@ -17560,7 +17560,7 @@
         "h": 64
       }
     },
-    "court.daily.tribunal": {
+    "court.pillar": {
       "frame": {
         "x": 896,
         "y": 3456,
@@ -17580,7 +17580,7 @@
         "h": 64
       }
     },
-    "court.daily.arraignment": {
+    "court.sigil": {
       "frame": {
         "x": 960,
         "y": 3456,
@@ -17600,7 +17600,7 @@
         "h": 64
       }
     },
-    "court.daily.magistrate": {
+    "court.daily.clerk": {
       "frame": {
         "x": 0,
         "y": 3520,
@@ -17620,7 +17620,7 @@
         "h": 64
       }
     },
-    "court.daily.salvage": {
+    "court.daily.auditor": {
       "frame": {
         "x": 64,
         "y": 3520,
@@ -17640,7 +17640,7 @@
         "h": 64
       }
     },
-    "court.daily.escrow": {
+    "court.daily.holding": {
       "frame": {
         "x": 128,
         "y": 3520,
@@ -17660,9 +17660,129 @@
         "h": 64
       }
     },
-    "court.daily.bankruptcy": {
+    "court.daily.chamber": {
       "frame": {
         "x": 192,
+        "y": 3520,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "court.daily.tribunal": {
+      "frame": {
+        "x": 256,
+        "y": 3520,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "court.daily.arraignment": {
+      "frame": {
+        "x": 320,
+        "y": 3520,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "court.daily.magistrate": {
+      "frame": {
+        "x": 384,
+        "y": 3520,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "court.daily.salvage": {
+      "frame": {
+        "x": 448,
+        "y": 3520,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "court.daily.escrow": {
+      "frame": {
+        "x": 512,
+        "y": 3520,
+        "w": 64,
+        "h": 64
+      },
+      "rotated": false,
+      "trimmed": false,
+      "spriteSourceSize": {
+        "x": 0,
+        "y": 0,
+        "w": 64,
+        "h": 64
+      },
+      "sourceSize": {
+        "w": 64,
+        "h": 64
+      }
+    },
+    "court.daily.bankruptcy": {
+      "frame": {
+        "x": 576,
         "y": 3520,
         "w": 64,
         "h": 64

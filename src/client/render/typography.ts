@@ -87,8 +87,8 @@ export function addUiText(
 }
 
 /** Keep short labels on one line by scaling them uniformly to their available width. */
-export function fitUiTextWidth(text: Phaser.GameObjects.Text, maxWidth: number) {
-  if (text.width > maxWidth) text.setScale(maxWidth / text.width);
+export function fitUiTextWidth(text: Phaser.GameObjects.Text, maxWidth: number, minScale = 0.55) {
+  if (text.width > maxWidth) text.setScale(Math.max(minScale, maxWidth / text.width));
   return text;
 }
 

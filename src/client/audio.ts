@@ -61,7 +61,8 @@ type RunTheme = {
 
 const RUN_PHRASE_ROTATION_BEATS = 16;
 
-// Five gameplay themes — distinct melodic/rhythmic identities, shared intensity scaling.
+// Gameplay themes — distinct melodic/rhythmic identities, shared intensity scaling.
+// No bundled MP3/loops: Web Audio only (no music API keys / local synth toolchain in this env).
 const RUN_THEMES: readonly RunTheme[] = [
   {
     // Rally Groove — original E-minor arcade pulse.
@@ -223,28 +224,93 @@ const RUN_THEMES: readonly RunTheme[] = [
     noiseFromTier: 1,
     subBassFromTier: 3,
   },
+  {
+    // Bailiff Bounce — bureaucratic ticking: dry square taps over a stomping root.
+    leads: [
+      [349.23, 0, 349.23, 392, 0, 349.23, 311.13, 0],
+      [311.13, 0, 349.23, 0, 392, 349.23, 0, 311.13],
+      [392, 349.23, 0, 415.3, 0, 392, 349.23, 0],
+    ],
+    basses: [
+      [87.31, 87.31, 0, 87.31, 73.42, 73.42, 0, 87.31],
+      [73.42, 73.42, 0, 87.31, 65.41, 65.41, 0, 73.42],
+      [98, 87.31, 0, 98, 87.31, 73.42, 0, 87.31],
+    ],
+    arps: [
+      [698.46, 0, 783.99, 0],
+      [659.25, 0, 698.46, 0],
+      [783.99, 0, 830.61, 0],
+    ],
+    leadTimbre: 'square',
+    bassTimbre: 'triangle',
+    arpTimbre: 'square',
+    leadGain: 0.034,
+    bassGain: 0.062,
+    arpGain: 0.022,
+    leadLength: 0.4,
+    bassLength: 0.7,
+    accentBeats: [1, 5],
+    accentMultiplier: 1.4,
+    arpFromTier: 2,
+    harmonyFromTier: 3,
+    noiseFromTier: 1,
+    subBassFromTier: 4,
+  },
+  {
+    // Interest Accrued — climbing minor thirds that never quite resolve (compound interest vibes).
+    leads: [
+      [246.94, 293.66, 311.13, 369.99, 392, 369.99, 311.13, 293.66],
+      [220, 261.63, 277.18, 329.63, 349.23, 329.63, 277.18, 261.63],
+      [277.18, 329.63, 349.23, 415.3, 440, 415.3, 349.23, 329.63],
+    ],
+    basses: [
+      [61.74, 61.74, 65.41, 73.42, 73.42, 65.41, 61.74, 55],
+      [55, 55, 61.74, 65.41, 65.41, 61.74, 55, 49],
+      [65.41, 65.41, 73.42, 82.41, 82.41, 73.42, 65.41, 61.74],
+    ],
+    arps: [
+      [493.88, 554.37, 622.25, 739.99],
+      [440, 493.88, 554.37, 659.25],
+      [554.37, 622.25, 698.46, 830.61],
+    ],
+    leadTimbre: 'sawtooth',
+    bassTimbre: 'sine',
+    arpTimbre: 'triangle',
+    leadGain: 0.03,
+    bassGain: 0.05,
+    arpGain: 0.026,
+    leadLength: 0.75,
+    bassLength: 1.05,
+    accentBeats: [3, 7],
+    accentMultiplier: 1.2,
+    arpFromTier: 1,
+    harmonyFromTier: 2,
+    noiseFromTier: 3,
+    subBassFromTier: 5,
+  },
 ] as const;
 
 // Ambient themes — play once (or a few phrases) then fade; run mode keeps looping.
 const AMBIENT_THEMES: Record<'menu' | 'defeat' | 'victory', AmbientTheme> = {
   menu: {
-    // Tavern hearth — warm D-major lute motif, unhurried.
-    leads: [293.66, 329.63, 369.99, 440, 493.88, 440, 369.99, 329.63],
-    basses: [73.42, 73.42, 82.41, 98, 82.41, 73.42, 65.41, 55],
-    arps: [587.33, 659.25, 739.99, 880, 739.99, 659.25, 587.33, 523.25],
+    // Ledger lounge — brass-tinged Dorian bed; past-due tavern, not heroic fanfare.
+    // Phrase A (beats 0–7) settles; phrase B (8–15 via step wrap) leans into the chain motif.
+    leads: [293.66, 349.23, 392, 440, 415.3, 369.99, 329.63, 293.66],
+    basses: [73.42, 73.42, 65.41, 65.41, 82.41, 82.41, 55, 73.42],
+    arps: [587.33, 0, 698.46, 0, 659.25, 0, 554.37, 0],
     leadTimbre: 'triangle',
     bassTimbre: 'sine',
-    arpTimbre: 'sine',
-    leadGain: 0.034,
-    bassGain: 0.048,
-    arpGain: 0.016,
-    leadLength: 0.95,
-    bassLength: 1.15,
-    interval: 460,
-    maxBeats: 32,
+    arpTimbre: 'square',
+    leadGain: 0.032,
+    bassGain: 0.05,
+    arpGain: 0.014,
+    leadLength: 0.9,
+    bassLength: 1.2,
+    interval: 480,
+    maxBeats: 40,
     fadeBeats: 8,
-    accentBeats: [0, 4],
-    accentMultiplier: 1.2,
+    accentBeats: [0, 3],
+    accentMultiplier: 1.15,
   },
   defeat: {
     // Debt unpaid — descending A-minor lament, sparse and low.

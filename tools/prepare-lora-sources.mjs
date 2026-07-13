@@ -5,6 +5,7 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync, copyFileSync, renameSync, unlinkSync } from 'node:fs';
 import { PNG } from 'pngjs';
+import { isBadPublicPlate, knockoutNearBlackBackground } from './lora-png-utils.mjs';
 
 const ROOT = new URL('../', import.meta.url);
 const LORA_DIR = new URL('./lora-sources/', import.meta.url);
@@ -35,26 +36,6 @@ function downscaleNearest(src, cell = 64) {
 
 function writePng(url, png) {
   writeFileSync(url, PNG.sync.write(png));
-}
-
-/** Empty / near-black LoRA plates must not enter atlas sources or public plates. */
-function isBadPublicPlate(filePath) {
-  try {
-    const png = PNG.sync.read(readFileSync(filePath));
-    let opaque = 0;
-    let dark = 0;
-    for (let i = 0; i < png.data.length; i += 4) {
-      const a = png.data[i + 3];
-      if (a < 16) continue;
-      opaque += 1;
-      if (png.data[i] < 24 && png.data[i + 1] < 24 && png.data[i + 2] < 24) dark += 1;
-    }
-    if (opaque < 48) return true;
-    if (dark / opaque > 0.92) return true;
-    return false;
-  } catch {
-    return true;
-  }
 }
 
 function syncDir(subdir, rename = (name) => name.replace(/\.png$/, '')) {
@@ -216,7 +197,10 @@ function syncPublicPlates(prefix, outDir) {
     if (file.includes('_idle') || file.includes('_alt')) continue;
     const src = new URL(file, LORA_DIR);
     if (isBadPublicPlate(src)) continue;
-    copyFileSync(src, new URL(file, outDir));
+    // Knock out opaque AI blacks so public familiar/court plates aren't black boxes.
+    const png = PNG.sync.read(readFileSync(src));
+    knockoutNearBlackBackground(png);
+    writePng(new URL(file, outDir), png);
     n += 1;
   }
   if (removed) console.log(`  removed ${removed} bad/alt ${prefix}* plates from ${outDir.pathname}`);

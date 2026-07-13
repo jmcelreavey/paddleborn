@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { achievementById } from '../../shared/achievements';
 import { GAME_WIDTH } from '../layout';
+import { resolveAtlasFrame } from './atlasFrame';
 import { addUiText, fitUiTextWidth } from './typography';
 import { PIXEL, reducedMotion, sharpenSceneText, UI } from './theme';
 
@@ -65,7 +66,7 @@ function createToast(scene: Phaser.Scene, achievementId: string): Phaser.GameObj
   bg.strokeRoundedRect(left, -height / 2, width, height, 10);
 
   const icon = scene.add
-    .image(left + padX + iconSize / 2, 0, 'game-atlas', achievement.iconAssetKey)
+    .image(left + padX + iconSize / 2, 0, 'game-atlas', resolveAtlasFrame(scene, achievement.iconAssetKey))
     .setDisplaySize(iconSize, iconSize);
 
   const toastX = (() => {

@@ -12,25 +12,39 @@ export function dailyStreakStatus(profile: PlayerProfile, utcDate: string): { la
 
   if (clearedToday) {
     const days = streak === 1 ? '1 day' : `${streak} days`;
-    return { label: `Daily streak: ${days} · cleared today`, clearedToday: true };
+    return { label: `Curse streak: ${days} · survived today`, clearedToday: true };
   }
 
   const yesterday = yesterdayUtcDate(utcDate);
   if (profile.lastDailyClearDate === yesterday && streak > 0) {
     const days = streak === 1 ? '1 day' : `${streak} days`;
-    return { label: `Daily streak: ${days} · clear today to continue`, clearedToday: false };
+    return { label: `Curse streak: ${days} · clear today or break it`, clearedToday: false };
   }
 
   if (streak > 0) {
-    return { label: 'Daily streak: broken · start fresh today', clearedToday: false };
+    return { label: 'Curse streak: snapped · start over', clearedToday: false };
   }
 
-  return { label: 'Daily streak: start today', clearedToday: false };
+  return { label: 'Curse streak: none yet', clearedToday: false };
 }
 
 export function dailyLeaderboardStatus(rank: number | null, score: number | null): string {
   if (rank !== null && score !== null) {
-    return `Today: #${rank} · ${score} score`;
+    return `Board: #${rank} · ${score} shame points`;
   }
-  return 'Today: not ranked yet';
+  return 'Board: unranked · the pit waits';
+}
+
+export function formatRotationCountdown(seconds: number): string {
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  const secs = seconds % 60;
+  if (minutes > 0) return `${minutes}m ${secs}s`;
+  return `${secs}s`;
+}
+
+export function formatExclusiveFeaturedAgain(daysUntil: number): string {
+  const dayLabel = daysUntil === 1 ? 'day' : 'days';
+  return `Featured again in ${daysUntil} ${dayLabel}`;
 }

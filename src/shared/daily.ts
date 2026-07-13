@@ -17,23 +17,23 @@ export interface CardMeta<T extends string> {
 export const ARENA_RULES: Record<ArenaRuleId, CardMeta<ArenaRuleId>> = {
   runeBumpers: {
     id: 'runeBumpers',
-    name: 'Rune Bumpers',
-    summary: 'Charged wards flank the court and kick the ball back faster.',
+    name: 'Rune Wards',
+    summary: 'Charged wards flank the court and return the ball with extra spite.',
   },
   warpGates: {
     id: 'warpGates',
     name: 'Warp Gates',
-    summary: 'Paired gates blink the ball across the court mid-rally.',
+    summary: 'Paired gates yeet the ball mid-rally. Location services disabled.',
   },
   gravityWell: {
     id: 'gravityWell',
     name: 'Gravity Well',
-    summary: 'A drifting well drags every ball toward center court.',
+    summary: 'A drifting well sucks every ball toward center court. Physics, but rude.',
   },
   stormCourt: {
     id: 'stormCourt',
     name: 'Storm Court',
-    summary: 'Lightning gusts shove the ball when you least want it.',
+    summary: 'Lightning gusts shove the ball when you least want it. Act of god, billed hourly.',
   },
 };
 
@@ -41,7 +41,7 @@ export const ENEMY_ARCHETYPES: Record<EnemyArchetypeId, CardMeta<EnemyArchetypeI
   warden: {
     id: 'warden',
     name: 'Warden',
-    summary: "The House's doorman. Raises a shield on a schedule and blocks your point cold.",
+    summary: "The House's doorman. Raises a shield on schedule and blocks your point cold.",
   },
   splitter: {
     id: 'splitter',

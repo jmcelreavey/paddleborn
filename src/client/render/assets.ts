@@ -313,6 +313,251 @@ function drawCourtAmbience(graphics: Phaser.GameObjects.Graphics, key: string, w
     for (const [x, y] of [[70, 330], [710, 340], [150, 420], [640, 410]] as const) { graphics.fillRect(x - 12, y, 24, 40); graphics.fillCircle(x, y, 12); }
     graphics.fillStyle(0xe1d7c3, 0.75);
     for (const [x, y] of [[60, 70], [740, 90], [110, 150]] as const) { graphics.fillRect(x, y, 30, 4); graphics.fillCircle(x, y + 2, 4); graphics.fillCircle(x + 30, y + 2, 4); }
+  } else if (key.endsWith('garnet')) {
+    graphics.fillStyle(0x8f3141, 0.75);
+    graphics.fillRect(width / 2 - 60, 20, 120, 18);
+    for (const x of [140, 320, 500, 660]) {
+      graphics.lineStyle(1, 0xc9a227, 0.45);
+      graphics.lineBetween(x, 0, x + 20, horizon);
+      graphics.fillStyle(0xe04050, 0.85);
+      graphics.fillCircle(x + 10, horizon - 20, 6);
+    }
+  } else if (key.endsWith('wick')) {
+    for (const x of [100, 220, 380, 540, 680]) {
+      graphics.fillStyle(0x4a3620, 1);
+      graphics.fillRect(x, horizon - 90, 8, 70);
+      graphics.fillStyle(0xfbbf24, 0.9);
+      graphics.fillCircle(x + 4, horizon - 92, 5);
+      graphics.fillStyle(0xff8a3c, 0.15);
+      graphics.fillCircle(x + 4, horizon - 92, 18);
+    }
+  } else if (key.endsWith('moor')) {
+    graphics.fillStyle(0x1a2830, 0.55);
+    graphics.fillRect(0, 0, width, horizon);
+    for (const x of [80, 200, 340, 480, 620, 720]) {
+      graphics.fillStyle(0x2a4030, 0.85);
+      graphics.fillTriangle(x, horizon, x - 8, horizon - 50, x + 8, horizon - 50);
+    }
+    graphics.fillStyle(0x7cc8ff, 0.12);
+    graphics.fillRect(0, horizon - 30, width, 40);
+  } else if (key.endsWith('rust')) {
+    for (const x of [60, 180, 320, 480, 620]) {
+      graphics.fillStyle(0x3a2818, 0.9);
+      graphics.fillRect(x, horizon - 70, 48, 58);
+      graphics.lineStyle(2, 0xb85c28, 0.55);
+      graphics.strokeRect(x, horizon - 70, 48, 58);
+      graphics.lineStyle(1, 0xd97706, 0.35);
+      graphics.lineBetween(x + 8, horizon - 60, x + 40, horizon - 20);
+    }
+  } else if (key.endsWith('thorn')) {
+    graphics.fillStyle(0x14532d, 0.35);
+    graphics.fillTriangle(width / 2, 0, 0, horizon, width, horizon);
+    for (const [x, y] of [[120, 200], [300, 160], [520, 220], [680, 180]] as const) {
+      graphics.fillStyle(0x166534, 0.85);
+      graphics.fillTriangle(x, y, x - 12, y + 30, x + 12, y + 30);
+      graphics.fillStyle(0x22c55e, 0.65);
+      graphics.fillCircle(x, y - 4, 10);
+    }
+  } else if (key.endsWith('ink')) {
+    graphics.fillStyle(0x0f0a20, 0.75);
+    graphics.fillEllipse(width / 2, height - 30, 220, 36);
+    graphics.lineStyle(2, 0x7c3aed, 0.35);
+    graphics.strokeEllipse(width / 2, height - 30, 220, 36);
+    graphics.lineStyle(2, 0xd6c89b, 0.65);
+    graphics.lineBetween(width / 2 + 40, 60, width / 2 + 10, horizon - 40);
+    graphics.fillStyle(0x1a1028, 0.85);
+    graphics.fillCircle(width / 2 + 10, horizon - 40, 8);
+  } else if (key.endsWith('verdict')) {
+    graphics.lineStyle(3, 0xc9a227, 0.65);
+    graphics.lineBetween(width / 2, 30, width / 2, horizon - 60);
+    graphics.lineBetween(width / 2 - 80, horizon - 100, width / 2 + 80, horizon - 100);
+    graphics.fillStyle(0xfbbf24, 0.85);
+    graphics.fillCircle(width / 2 - 70, horizon - 90, 18);
+    graphics.fillCircle(width / 2 + 70, horizon - 90, 18);
+    graphics.fillStyle(0xfde68a, 0.55);
+    graphics.fillTriangle(width / 2, horizon - 120, width / 2 - 20, horizon - 70, width / 2 + 20, horizon - 70);
+  } else if (key.endsWith('ash')) {
+    graphics.fillStyle(0x2a2420, 0.65);
+    for (let x = 0; x < width; x += 24) graphics.fillRect(x, height - 20 - (x % 48) / 4, 20, 24);
+    for (const [x, y] of [[140, 280], [360, 220], [580, 300], [700, 180]] as const) {
+      graphics.fillStyle(0xf97316, 0.55);
+      graphics.fillCircle(x, y, 3);
+      graphics.fillStyle(0xfbbf24, 0.35);
+      graphics.fillCircle(x, y - 6, 8);
+    }
+    graphics.lineStyle(2, 0xd6c89b, 0.45);
+    graphics.lineBetween(width / 2, 40, width / 2 - 30, horizon - 40);
+    graphics.lineBetween(width / 2, 40, width / 2 + 30, horizon - 40);
+  } else if (key.endsWith('storm')) {
+    graphics.fillStyle(0x1e3a5f, 0.45);
+    graphics.fillRect(0, 0, width, horizon);
+    graphics.lineStyle(3, 0xfde047, 0.85);
+    graphics.lineBetween(width / 2 + 20, 30, width / 2 - 10, horizon - 80);
+    graphics.lineBetween(width / 2 - 10, horizon - 80, width / 2 + 30, horizon - 40);
+    graphics.fillStyle(0x7dd3fc, 0.25);
+    graphics.fillCircle(width / 2, horizon - 70, 40);
+    for (const x of [120, 280, 520, 680]) {
+      graphics.lineStyle(1, 0x93c5fd, 0.35);
+      graphics.lineBetween(x, 0, x + 30, horizon);
+    }
+  } else if (key.endsWith('bazaar')) {
+    graphics.fillStyle(0x1a1410, 0.85);
+    for (const x of [80, 220, 380, 540, 680]) {
+      graphics.fillRect(x, horizon - 72, 44, 58);
+      graphics.lineStyle(1, 0xf0be5a, 0.4);
+      graphics.strokeRect(x, horizon - 72, 44, 58);
+      graphics.fillStyle(0xc9a227, 0.55);
+      graphics.fillCircle(x + 22, horizon - 78, 5);
+    }
+    graphics.fillStyle(0xfbbf24, 0.2);
+    for (const [x, y] of [[140, 180], [420, 140], [620, 220]] as const) graphics.fillCircle(x, y, 4);
+  } else if (key.endsWith('canal')) {
+    graphics.fillStyle(0x0f2a24, 0.75);
+    graphics.fillRect(0, horizon + 20, width, height - horizon - 20);
+    graphics.lineStyle(2, 0x2dd4bf, 0.35);
+    for (let x = 60; x < width; x += 140) graphics.lineBetween(x, horizon, x + 40, height);
+    graphics.fillStyle(0x4ade80, 0.12);
+    graphics.fillRect(0, horizon - 24, width, 28);
+    for (const x of [100, 300, 500, 700]) {
+      graphics.fillStyle(0x6b7280, 0.7);
+      graphics.fillRect(x, horizon - 50, 36, 6);
+    }
+  } else if (key.endsWith('echo')) {
+    for (const x of [120, 280, 420, 560, 700]) {
+      graphics.lineStyle(2, 0x6b7280, 0.45);
+      graphics.lineBetween(x, 0, x - 30, horizon);
+      graphics.lineBetween(x + 40, 0, x + 70, horizon);
+    }
+    graphics.fillStyle(0x7dd3fc, 0.55);
+    for (const [x, y] of [[180, 120], [360, 90], [520, 150], [640, 200]] as const) {
+      graphics.fillCircle(x, y, 6);
+      graphics.fillStyle(0x7dd3fc, 0.12);
+      graphics.fillCircle(x, y, 16);
+      graphics.fillStyle(0x7dd3fc, 0.55);
+    }
+  } else if (key.endsWith('gravel')) {
+    graphics.fillStyle(0x3f3a34, 0.55);
+    for (let x = 0; x < width; x += 28) graphics.fillRect(x, height - 18 - (x % 56) / 3, 22, 16);
+    for (const [x, y] of [[120, horizon - 40], [320, horizon - 55], [520, horizon - 45], [700, horizon - 50]] as const) {
+      graphics.fillStyle(0x78716c, 0.85);
+      graphics.fillRect(x, y, 8, 36);
+      graphics.fillStyle(0xfbbf24, 0.65);
+      graphics.fillRect(x - 6, y - 8, 20, 6);
+    }
+  } else if (key.endsWith('hollow')) {
+    graphics.fillStyle(0x2e1065, 0.22);
+    graphics.fillEllipse(width / 2, horizon - 80, width * 0.42, horizon * 0.55);
+    graphics.lineStyle(2, 0xa855f7, 0.35);
+    graphics.strokeEllipse(width / 2, horizon - 80, width * 0.38, horizon * 0.48);
+    graphics.fillStyle(0xc084fc, 0.18);
+    for (const x of [160, 400, 640]) graphics.fillCircle(x, horizon - 30, 28);
+  } else if (key.endsWith('pillar')) {
+    for (const x of [100, 240, 400, 560, 700]) {
+      graphics.fillStyle(0x1f2937, 0.9);
+      graphics.fillRect(x - 14, 0, 28, horizon);
+      graphics.fillStyle(0xc9a227, 0.45);
+      graphics.fillRect(x - 16, horizon - 18, 32, 6);
+      graphics.lineStyle(1, 0x7dd3fc, 0.3);
+      graphics.strokeRect(x - 14, 0, 28, horizon);
+    }
+  } else if (key.endsWith('sigil')) {
+    graphics.lineStyle(2, 0xc084fc, 0.35);
+    graphics.strokeCircle(width / 2, horizon - 40, 90);
+    graphics.strokeCircle(width / 2, horizon - 40, 60);
+    graphics.lineStyle(1, 0xe9d5ff, 0.45);
+    for (let i = 0; i < 6; i += 1) {
+      const angle = (i / 6) * Math.PI * 2;
+      graphics.lineBetween(
+        width / 2 + Math.cos(angle) * 40,
+        horizon - 40 + Math.sin(angle) * 40,
+        width / 2 + Math.cos(angle) * 90,
+        horizon - 40 + Math.sin(angle) * 90,
+      );
+    }
+  } else if (key.includes('daily.clerk')) {
+    graphics.fillStyle(0x292524, 0.9);
+    graphics.fillRect(60, horizon - 90, 140, 72);
+    for (let i = 0; i < 6; i += 1) {
+      graphics.fillStyle(0xf5f5f4, 0.45);
+      graphics.fillRect(72, horizon - 80 + i * 10, 90, 3);
+    }
+    graphics.fillStyle(0xfbbf24, 0.75);
+    for (const [x, y] of [[240, 160], [520, 140], [680, 200]] as const) graphics.fillRect(x, y, 14, 18);
+  } else if (key.includes('daily.auditor')) {
+    graphics.fillStyle(0x9a3412, 0.35);
+    graphics.fillRect(width / 2 - 90, 24, 180, 28);
+    for (const x of [120, 300, 480, 660]) {
+      graphics.fillStyle(0x292524, 0.85);
+      graphics.fillRect(x, horizon - 70, 36, 52);
+      graphics.lineStyle(1, 0xfb923c, 0.5);
+      graphics.strokeRect(x, horizon - 70, 36, 52);
+    }
+  } else if (key.includes('daily.holding')) {
+    for (const x of [140, 320, 500, 680]) {
+      graphics.lineStyle(3, 0x6b7280, 0.65);
+      graphics.strokeRect(x - 24, horizon - 110, 48, 90);
+      for (let row = 0; row < 4; row += 1) {
+        graphics.lineBetween(x - 24, horizon - 100 + row * 20, x + 24, horizon - 100 + row * 20);
+      }
+    }
+  } else if (key.includes('daily.chamber')) {
+    graphics.fillStyle(0x4c1d95, 0.45);
+    graphics.fillRect(0, 0, width, horizon);
+    graphics.fillStyle(0xc4b5fd, 0.35);
+    graphics.fillRect(width / 2 - 100, horizon - 100, 200, 24);
+    graphics.fillStyle(0xfbbf24, 0.55);
+    for (const x of [100, 700]) {
+      graphics.fillRect(x, horizon - 120, 12, 100);
+      graphics.fillCircle(x + 6, horizon - 124, 10);
+    }
+  } else if (key.includes('daily.tribunal')) {
+    graphics.fillStyle(0x3f1d24, 0.85);
+    for (const x of [180, 400, 620]) {
+      graphics.fillRect(x - 50, horizon - 120, 100, 36);
+      graphics.fillStyle(0xf87171, 0.55);
+      graphics.fillTriangle(x, horizon - 124, x - 8, horizon - 112, x + 8, horizon - 112);
+      graphics.fillStyle(0x3f1d24, 0.85);
+    }
+  } else if (key.includes('daily.arraignment')) {
+    graphics.fillStyle(0x4b5563, 0.85);
+    graphics.fillRect(width / 2 - 80, horizon - 40, 160, 24);
+    graphics.lineStyle(2, 0x93c5fd, 0.45);
+    graphics.strokeRect(width / 2 - 80, horizon - 40, 160, 24);
+    graphics.fillStyle(0x1f2937, 0.75);
+    graphics.fillRect(80, 40, 24, horizon - 60);
+    graphics.fillRect(width - 104, 40, 24, horizon - 60);
+  } else if (key.includes('daily.magistrate')) {
+    graphics.fillStyle(0xc9a227, 0.55);
+    graphics.fillRect(width / 2 - 120, horizon - 110, 240, 20);
+    graphics.fillStyle(0x3f2a14, 0.9);
+    graphics.fillRect(width / 2 - 90, horizon - 90, 180, 56);
+    graphics.lineStyle(2, 0xfbbf24, 0.5);
+    graphics.strokeRect(width / 2 - 90, horizon - 90, 180, 56);
+  } else if (key.includes('daily.salvage')) {
+    graphics.fillStyle(0x44403c, 0.75);
+    for (const [x, y, w, h] of [[100, horizon - 60, 80, 40], [300, horizon - 80, 100, 56], [520, horizon - 50, 70, 34], [660, horizon - 70, 90, 48]] as const) {
+      graphics.fillRect(x, y, w, h);
+      graphics.lineStyle(1, 0xd97706, 0.4);
+      graphics.strokeRect(x, y, w, h);
+    }
+  } else if (key.includes('daily.escrow')) {
+    graphics.fillStyle(0x14532d, 0.35);
+    graphics.fillRect(width / 2 - 70, horizon - 100, 140, 80);
+    graphics.lineStyle(2, 0x34d399, 0.5);
+    graphics.strokeRect(width / 2 - 70, horizon - 100, 140, 80);
+    graphics.fillStyle(0x6ee7b7, 0.65);
+    graphics.fillCircle(width / 2, horizon - 60, 12);
+  } else if (key.includes('daily.bankruptcy')) {
+    graphics.fillStyle(0x581c87, 0.35);
+    graphics.fillEllipse(width / 2, height - 20, 260, 48);
+    graphics.lineStyle(2, 0xc084fc, 0.4);
+    graphics.strokeEllipse(width / 2, height - 20, 240, 40);
+    for (const [x, y] of [[160, 180], [360, 120], [560, 200], [700, 140]] as const) {
+      graphics.fillStyle(0x292524, 0.8);
+      graphics.fillRect(x, y, 24, 32);
+      graphics.lineStyle(1, 0xe9d5ff, 0.45);
+      graphics.strokeRect(x, y, 24, 32);
+    }
   }
 }
 

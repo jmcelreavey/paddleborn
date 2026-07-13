@@ -1,12 +1,86 @@
 import type Phaser from 'phaser';
 
 /** Full-screen atmospheric backdrop for menu / draft / result scenes. */
-export const MENU_BACKDROP_TEXTURES = ['dungeon-hall', 'dungeon-hall_alt', 'quiet-court'] as const;
+export const MENU_BACKDROP_TEXTURES = [
+  'dungeon-hall',
+  'dungeon-hall_alt',
+  'quiet-court',
+  'quiet-court_alt',
+  'broadcast-arena',
+  'broadcast-arena_alt',
+  'armory-vault',
+  'armory-vault_alt',
+  'crypt-gallery',
+  'crypt-gallery_alt',
+  'lava-moat',
+  'lava-moat_alt',
+] as const;
 
 export type MenuBackdropTexture = (typeof MENU_BACKDROP_TEXTURES)[number];
 
+/**
+ * Cinematic subset used for the menu session backdrop. These are wide, calm
+ * establishing shots with dark negative space in the center so the menu UI
+ * reads on top. The busier plates (center characters, wall-to-wall fire) stay
+ * out of the menu rotation to avoid competing with the panels.
+ */
+export const CINEMATIC_BACKDROPS: readonly MenuBackdropTexture[] = [
+  'quiet-court',
+  'quiet-court_alt',
+  'lava-moat_alt',
+];
+
+/** First available backdrop — stable default for tests / theme checks. */
 export function getMenuBackdropKey(scene: Phaser.Scene): MenuBackdropTexture | undefined {
   return MENU_BACKDROP_TEXTURES.find((candidate) => scene.textures.exists(candidate));
+}
+
+const SESSION_BACKDROP_KEY = 'paddleborn:menu-backdrop';
+
+function readStoredBackdrop(): MenuBackdropTexture | undefined {
+  try {
+    const raw = sessionStorage.getItem(SESSION_BACKDROP_KEY);
+    if (!raw) return undefined;
+    return MENU_BACKDROP_TEXTURES.includes(raw as MenuBackdropTexture)
+      ? (raw as MenuBackdropTexture)
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function storeBackdrop(key: MenuBackdropTexture) {
+  try {
+    sessionStorage.setItem(SESSION_BACKDROP_KEY, key);
+  } catch {
+    // sessionStorage unavailable — in-memory pick still works for this page load.
+  }
+}
+
+/** Random backdrop from loaded textures — use getSessionMenuBackdropKey for menus. */
+export function pickMenuBackdropKey(scene: Phaser.Scene): MenuBackdropTexture | undefined {
+  const available = MENU_BACKDROP_TEXTURES.filter((candidate) => scene.textures.exists(candidate));
+  if (available.length === 0) return undefined;
+  return available[Math.floor(Math.random() * available.length)];
+}
+
+/** One backdrop per browser session — stable across Preloader → Home → Result, etc. */
+export function getSessionMenuBackdropKey(scene: Phaser.Scene): MenuBackdropTexture | undefined {
+  const cinematic = CINEMATIC_BACKDROPS.filter((candidate) => scene.textures.exists(candidate));
+  // Fall back to the full set only if none of the curated plates are loaded.
+  const available = cinematic.length > 0
+    ? cinematic
+    : MENU_BACKDROP_TEXTURES.filter((candidate) => scene.textures.exists(candidate));
+  if (available.length === 0) return undefined;
+
+  const stored = readStoredBackdrop();
+  if (stored && available.includes(stored)) return stored;
+
+  const idx = Math.floor(Math.random() * available.length);
+  const picked = available[idx];
+  if (!picked) return undefined;
+  storeBackdrop(picked);
+  return picked;
 }
 
 /** True when a cached JPG backdrop was loaded in Preloader (not the procedural fallback). */
@@ -16,7 +90,7 @@ export function hasMenuBackdropImage(scene: Phaser.Scene): boolean {
 
 /** Cover-fit photo backdrop + legibility scrim. Reuses cached textures from Preloader. */
 export function addMenuBackdrop(scene: Phaser.Scene, depth = -10) {
-  const key = getMenuBackdropKey(scene);
+  const key = getSessionMenuBackdropKey(scene);
   if (key) {
     const width = scene.scale.width;
     const height = scene.scale.height;
@@ -26,12 +100,18 @@ export function addMenuBackdrop(scene: Phaser.Scene, depth = -10) {
     image.setScale(scale);
 
     const shade = scene.add.graphics().setDepth(depth + 1);
-    shade.fillStyle(0x050811, 0.34);
+    // Base darkening — kept strong so the menu panels read over any photo.
+    shade.fillStyle(0x050811, 0.44);
     shade.fillRect(0, 0, width, height);
-    shade.fillGradientStyle(0x050811, 0x050811, 0x050811, 0x050811, 0.1, 0.1, 0.76, 0.76);
+    // Top-to-bottom depth gradient (lighter at the top, heavier toward the floor).
+    shade.fillGradientStyle(0x050811, 0x050811, 0x04060d, 0x04060d, 0.12, 0.12, 0.82, 0.82);
     shade.fillRect(0, 0, width, height);
-    shade.fillStyle(0x000000, 0.3);
-    shade.fillRect(0, 0, width, Math.max(18, height * 0.06));
+    // Center scrim behind the menu UI so the codex panels stay legible.
+    shade.fillStyle(0x03040a, 0.3);
+    shade.fillEllipse(width / 2, height / 2, width * 0.96, height * 0.82);
+    // Top/bottom bands to seat the header and footer controls.
+    shade.fillStyle(0x000000, 0.34);
+    shade.fillRect(0, 0, width, Math.max(18, height * 0.07));
     shade.fillRect(0, height * 0.9, width, height * 0.1);
     return image;
   }

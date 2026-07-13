@@ -1,4 +1,12 @@
+import type { FamiliarAbilityId } from './familiarAbilities';
 import type { FamiliarId } from './types';
+import {
+  EXCLUSIVE_ONLY_FAMILIARS,
+  EXPANDED_BALL_SKINS,
+  EXPANDED_COURT_SKINS,
+  EXPANDED_FAMILIARS,
+  EXPANDED_PADDLE_SKINS,
+} from './expandedCatalog';
 
 export interface CosmeticItem {
   id: string;
@@ -28,7 +36,7 @@ export interface FamiliarDef {
   id: FamiliarId;
   name: string;
   price: number;
-  abilityId: 'timePool' | 'helperBall' | 'ballAcceleration' | 'shieldWard';
+  abilityId: FamiliarAbilityId;
   abilitySummary: string;
   previewAssetKey: string;
   color: string;
@@ -38,6 +46,7 @@ export interface UpgradeDef {
   id: string;
   name: string;
   desc: string;
+  iconAssetKey: string;
   basePrice: number;
   maxLevel: number;
   priceMult: number;
@@ -124,6 +133,7 @@ export const PADDLE_SKINS: Record<string, PaddleSkin> = {
     color: '#67e8f9',
     glow: 'rgba(103,232,249,0.4)',
   },
+  ...EXPANDED_PADDLE_SKINS,
 };
 
 export const BALL_SKINS: Record<string, BallSkin> = {
@@ -138,7 +148,7 @@ export const BALL_SKINS: Record<string, BallSkin> = {
   },
   comet: {
     id: 'comet',
-    name: 'Comet',
+    name: 'Dead Comet',
     price: 150,
     assetKey: 'ball.comet',
     color: '#fbbf24',
@@ -147,7 +157,7 @@ export const BALL_SKINS: Record<string, BallSkin> = {
   },
   plasma: {
     id: 'plasma',
-    name: 'Plasma',
+    name: 'Bottled Soul',
     price: 200,
     assetKey: 'ball.plasma',
     color: '#e879f9',
@@ -156,7 +166,7 @@ export const BALL_SKINS: Record<string, BallSkin> = {
   },
   ice: {
     id: 'ice',
-    name: 'Ice',
+    name: 'Scream Block',
     price: 200,
     assetKey: 'ball.ice',
     color: '#67e8f9',
@@ -165,7 +175,7 @@ export const BALL_SKINS: Record<string, BallSkin> = {
   },
   void: {
     id: 'void',
-    name: 'Void',
+    name: 'Bottom Hole',
     price: 500,
     assetKey: 'ball.void',
     color: '#e04050',
@@ -208,6 +218,7 @@ export const BALL_SKINS: Record<string, BallSkin> = {
     trail: true,
     glow: 'rgba(252,165,165,0.75)',
   },
+  ...EXPANDED_BALL_SKINS,
 };
 
 export const COURT_SKINS: Record<string, CourtSkin> = {
@@ -222,7 +233,7 @@ export const COURT_SKINS: Record<string, CourtSkin> = {
   },
   synthwave: {
     id: 'synthwave',
-    name: 'Enchanted',
+    name: 'Bewitched Floor',
     price: 200,
     assetKey: 'court.synthwave',
     bg: '#0d1a12',
@@ -258,7 +269,7 @@ export const COURT_SKINS: Record<string, CourtSkin> = {
   },
   frost: {
     id: 'frost',
-    name: 'Frost Hall',
+    name: 'Frozen Ledger',
     price: 350,
     assetKey: 'court.frost',
     bg: '#102536',
@@ -267,7 +278,7 @@ export const COURT_SKINS: Record<string, CourtSkin> = {
   },
   fungal: {
     id: 'fungal',
-    name: 'Fungal Grotto',
+    name: 'Spore Gallery',
     price: 375,
     assetKey: 'court.fungal',
     bg: '#17251a',
@@ -276,7 +287,7 @@ export const COURT_SKINS: Record<string, CourtSkin> = {
   },
   celestial: {
     id: 'celestial',
-    name: 'Star Sanctum',
+    name: 'Stolen Sanctum',
     price: 500,
     assetKey: 'court.celestial',
     bg: '#10152f',
@@ -292,9 +303,91 @@ export const COURT_SKINS: Record<string, CourtSkin> = {
     grid: 'rgba(155,145,135,0.14)',
     line: 'rgba(225,215,195,0.26)',
   },
+  garnet: {
+    id: 'garnet',
+    name: 'Ruby Vault',
+    price: 325,
+    assetKey: 'court.garnet',
+    bg: '#1a0a12',
+    grid: 'rgba(120,40,50,0.14)',
+    line: 'rgba(220,80,90,0.28)',
+  },
+  wick: {
+    id: 'wick',
+    name: 'Tallow Gallery',
+    price: 275,
+    assetKey: 'court.wick',
+    bg: '#18120a',
+    grid: 'rgba(90,70,30,0.14)',
+    line: 'rgba(240,190,90,0.28)',
+  },
+  moor: {
+    id: 'moor',
+    name: 'Bleak Moor',
+    price: 300,
+    assetKey: 'court.moor',
+    bg: '#101820',
+    grid: 'rgba(60,90,70,0.12)',
+    line: 'rgba(120,160,130,0.24)',
+  },
+  rust: {
+    id: 'rust',
+    name: 'Rust Atrium',
+    price: 350,
+    assetKey: 'court.rust',
+    bg: '#1a140e',
+    grid: 'rgba(100,60,30,0.14)',
+    line: 'rgba(180,100,50,0.26)',
+  },
+  thorn: {
+    id: 'thorn',
+    name: 'Thorn Cloister',
+    price: 375,
+    assetKey: 'court.thorn',
+    bg: '#0f1a0c',
+    grid: 'rgba(50,90,40,0.14)',
+    line: 'rgba(120,180,80,0.26)',
+  },
+  ink: {
+    id: 'ink',
+    name: 'Ink Well',
+    price: 400,
+    assetKey: 'court.ink',
+    bg: '#0a0c18',
+    grid: 'rgba(50,40,90,0.14)',
+    line: 'rgba(140,110,220,0.28)',
+  },
+  verdict: {
+    id: 'verdict',
+    name: 'Balance Pit',
+    price: 450,
+    assetKey: 'court.verdict',
+    bg: '#141018',
+    grid: 'rgba(100,90,40,0.14)',
+    line: 'rgba(240,210,100,0.3)',
+  },
+  ash: {
+    id: 'ash',
+    name: 'Ash Chapel',
+    price: 475,
+    assetKey: 'court.ash',
+    bg: '#181614',
+    grid: 'rgba(90,80,70,0.14)',
+    line: 'rgba(200,180,150,0.26)',
+  },
+  storm: {
+    id: 'storm',
+    name: 'Storm Loft',
+    price: 550,
+    assetKey: 'court.storm',
+    bg: '#0c1428',
+    grid: 'rgba(40,70,120,0.16)',
+    line: 'rgba(120,190,255,0.32)',
+  },
+  ...EXPANDED_COURT_SKINS,
 };
 
-export const FAMILIARS: Record<FamiliarId, FamiliarDef> = {
+export const FAMILIARS: Record<string, FamiliarDef> = {
   mossbit: {
     id: 'mossbit',
     name: 'Mossbit',
@@ -335,8 +428,8 @@ export const FAMILIARS: Record<FamiliarId, FamiliarDef> = {
     id: 'moonmote',
     name: 'Moonmote',
     price: 525,
-    abilityId: 'timePool',
-    abilitySummary: 'A splinter of the stolen moon. Spreads a pale pool that slows nearby balls.',
+    abilityId: 'lunarSlow',
+    abilitySummary: 'A splinter of the stolen moon. Bends rally time until everything drags.',
     previewAssetKey: 'familiar.moonmote',
     color: '#c4b5fd',
   },
@@ -344,37 +437,87 @@ export const FAMILIARS: Record<FamiliarId, FamiliarDef> = {
     id: 'voltkit',
     name: 'Voltkit',
     price: 575,
-    abilityId: 'ballAcceleration',
-    abilitySummary: 'A caged storm on a payment plan. Charges active balls with a crackling burst.',
+    abilityId: 'voltSurge',
+    abilitySummary: 'A caged storm on a payment plan. Crackles balls forward with unstable voltage.',
     previewAssetKey: 'familiar.voltkit',
     color: '#fde047',
   },
+  ledgerbat: {
+    id: 'ledgerbat',
+    name: 'Ledgerbat',
+    price: -1,
+    abilityId: 'coinAudit',
+    abilitySummary: 'A winged receipt that audits rallies mid-flight. Pays you in backdated coin.',
+    previewAssetKey: 'familiar.ledgerbat',
+    color: '#fbbf24',
+  },
+  gavelkin: {
+    id: 'gavelkin',
+    name: 'Gavelkin',
+    price: -1,
+    abilityId: 'gavelJam',
+    abilitySummary: 'A tiny judge with a gavel and no patience. Shrinks the enemy paddle for contempt.',
+    previewAssetKey: 'familiar.gavelkin',
+    color: '#cbd5e1',
+  },
+  ...EXPANDED_FAMILIARS,
+  ...EXCLUSIVE_ONLY_FAMILIARS,
 };
 
 export const UPGRADES: UpgradeDef[] = [
   {
     id: 'startHp',
-    name: 'Vitality',
-    desc: '+1 starting HP',
+    name: 'Stubborn Heart',
+    desc: '+1 starting HP. Deny the obvious a little longer.',
+    iconAssetKey: 'rune.vitality',
     basePrice: 200,
     maxLevel: 2,
     priceMult: 2,
   },
   {
     id: 'coinBoost',
-    name: 'Coin Magnet',
-    desc: '+10% coins',
+    name: 'Grave Robber',
+    desc: '+10% coins. Greed is a coping mechanism.',
+    iconAssetKey: 'rune.coinMagnet',
     basePrice: 100,
     maxLevel: 5,
     priceMult: 1.5,
   },
   {
     id: 'powerupFreq',
-    name: 'Fortune',
-    desc: '+15% power-up rate',
+    name: 'House Favor',
+    desc: '+15% power-up rate. The pit drops crumbs on purpose.',
+    iconAssetKey: 'rune.fortune',
     basePrice: 150,
     maxLevel: 3,
     priceMult: 1.8,
+  },
+  {
+    id: 'paddleReach',
+    name: 'Long Arm',
+    desc: '+5% paddle reach. The House always gets its cut.',
+    iconAssetKey: 'rune.paddleReach',
+    basePrice: 175,
+    maxLevel: 4,
+    priceMult: 1.65,
+  },
+  {
+    id: 'rallyHeat',
+    name: 'Fever Clause',
+    desc: '+20% Rally Heat per return. Fine print, now flammable.',
+    iconAssetKey: 'rune.rallyHeat',
+    basePrice: 225,
+    maxLevel: 3,
+    priceMult: 1.8,
+  },
+  {
+    id: 'petCooldown',
+    name: 'Short Leash',
+    desc: '-10% familiar cooldown. Affection, industrialized.',
+    iconAssetKey: 'rune.petCooldown',
+    basePrice: 250,
+    maxLevel: 3,
+    priceMult: 1.85,
   },
 ];
 

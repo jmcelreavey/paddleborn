@@ -11,7 +11,8 @@ import {
   ROUND_POINTS_MAX,
   ROUND_POINTS_STEP,
 } from './constants';
-import { BALL_SKINS, COURT_SKINS, FAMILIARS, PADDLE_SKINS, type BallSkin, type CourtSkin, type PaddleSkin } from './items';
+import { resolveBallSkin, resolveCourtSkin, resolveFamiliar, resolvePaddleSkin } from './dailyExclusives';
+import { BALL_SKINS, COURT_SKINS, FAMILIARS, PADDLE_SKINS, type BallSkin, type CourtSkin, type FamiliarDef, type PaddleSkin } from './items';
 import { PERKS } from './perks';
 import { SeededRng } from './rng';
 import type { CreatureType, DailyActCard, DailyExpedition, FamiliarId, PowerUpType, ReplayedRunResult, RunMode } from './types';
@@ -152,7 +153,10 @@ export class RunEngine {
   private aiFocusTimer = 0;
   private aiSkillPulseTimer = 0;
   private aiSkillIndex = 0;
+  private aiStunTimer = 0;
   private winStreak = 0;
+  private bestWinStreakInRun = 0;
+  private noDamageRoundsWon = 0;
   private roundDamageTaken = false;
   private actDamageTaken = false;
   private powerupsCollected = 0;
@@ -207,19 +211,23 @@ export class RunEngine {
   }
 
   get court(): CourtSkin {
-    return COURT_SKINS[this.cfg.equippedCourt] ?? COURT_SKINS.midnight!;
+    return COURT_SKINS[this.cfg.equippedCourt] ?? resolveCourtSkin(this.cfg.equippedCourt) ?? COURT_SKINS.midnight!;
   }
 
   get paddleSkin(): PaddleSkin {
-    return PADDLE_SKINS[this.cfg.equippedPaddle] ?? PADDLE_SKINS.classic!;
+    return PADDLE_SKINS[this.cfg.equippedPaddle] ?? resolvePaddleSkin(this.cfg.equippedPaddle) ?? PADDLE_SKINS.classic!;
   }
 
   get ballSkin(): BallSkin {
-    return BALL_SKINS[this.cfg.equippedBall] ?? BALL_SKINS.classic!;
+    return BALL_SKINS[this.cfg.equippedBall] ?? resolveBallSkin(this.cfg.equippedBall) ?? BALL_SKINS.classic!;
   }
 
-  get familiar() {
-    return FAMILIARS[this.cfg.equippedFamiliar] ?? FAMILIARS.mossbit;
+  get familiar(): FamiliarDef {
+    return (
+      FAMILIARS[this.cfg.equippedFamiliar] ??
+      resolveFamiliar(this.cfg.equippedFamiliar) ??
+      FAMILIARS.mossbit
+    )!;
   }
 
   get currentAct(): DailyActCard | undefined {
@@ -283,6 +291,7 @@ export class RunEngine {
       gameOver: snapshot.gameOver,
       actsCleared: snapshot.actsCleared,
       reachedRound: snapshot.totalRoundsWon,
+      bestWinStreakInRun: this.bestWinStreakInRun,
       score: snapshot.actsCleared * 1_000 + snapshot.totalRoundsWon * 100 + snapshot.coins + snapshot.heatBonusScore * HEAT_SCORE_WEIGHT + (snapshot.completed ? 250 : 0),
       coinsEarned: snapshot.coins,
       heatBonusCoins: snapshot.heatBonusCoins,
@@ -295,7 +304,7 @@ export class RunEngine {
         multiballUses: snapshot.multiballUses,
         creatureHits: snapshot.creatureHits,
         shieldBreaks: snapshot.shieldBreaks,
-        noDamageRounds: snapshot.roundDamageTaken ? 0 : 1,
+        noDamageRounds: this.noDamageRoundsWon,
         familiarAbilityUses: snapshot.familiarAbilityUses,
       },
     };
@@ -342,26 +351,193 @@ export class RunEngine {
 
   activateFamiliar() {
     if (this.petCooldown > 0 || this.isTerminal() || this.waitingDraft) return false;
-    this.petCooldown = 4;
+    this.petCooldown = 4 * (1 - (this.cfg.upgrades.petCooldown ?? 0) * 0.1);
     this.familiarAbilityUses += 1;
     const y = this.player.y + this.player.h / 2;
-    if (this.familiar.abilityId === 'timePool') this.timePoolTimer = 2.2;
-    if (this.familiar.abilityId === 'helperBall') {
-      this.balls.push({ x: this.player.x + 30, y, vx: this.ballSpeed * 1.25, vy: (this.rng.next() - 0.5) * this.ballSpeed, r: 7, owner: 'player' });
+    switch (this.familiar.abilityId) {
+      case 'timePool':
+        this.timePoolTimer = 2.2;
+        break;
+      case 'helperBall':
+        this.spawnHelperBall(y);
+        break;
+      case 'ballAcceleration':
+        this.boostBalls(1.45, 1.1, true);
+        break;
+      case 'shieldWard':
+        this.hasShield = true;
+        break;
+      case 'lunarSlow':
+        this.slowmoTimer = 3;
+        break;
+      case 'voltSurge':
+        this.boostBalls(1.55, 1.25, true);
+        for (const ball of this.balls) ball.vy += (this.rng.next() - 0.5) * 2.5;
+        break;
+      case 'coinAudit':
+        this.coins += Math.round(25 * (1 + this.stack('greedy') * 0.3));
+        break;
+      case 'gavelJam':
+        this.shrinkAi(4);
+        break;
+      case 'emberRush':
+        this.boostBalls(1.3, 1.05, true);
+        this.rallyHeat = Math.min(12, this.rallyHeat + 2);
+        break;
+      case 'bogSnare':
+        this.timePoolTimer = 3.2;
+        break;
+      case 'coalWard':
+        this.hasShield = true;
+        this.growTimer = 3;
+        break;
+      case 'dewSplit':
+        if (this.balls[0]) {
+          const ball = this.balls[0];
+          this.balls.push({ x: ball.x, y: ball.y, vx: -ball.vx, vy: ball.vy * 0.85, r: 6, owner: 'player' });
+          this.multiballUses += 1;
+          this.waitingForBall = false;
+        } else {
+          this.spawnHelperBall(y);
+        }
+        break;
+      case 'heatSpike':
+        this.rallyHeat = Math.min(12, this.rallyHeat + 3);
+        break;
+      case 'sandVeil':
+        this.slowMeter = 1;
+        break;
+      case 'coinMagnet':
+        this.coins += Math.round(20 * (1 + this.stack('greedy') * 0.3));
+        break;
+      case 'hexShrink':
+        this.shrinkAi(5);
+        break;
+      case 'stormLens':
+        this.slowmoTimer = 2.5;
+        break;
+      case 'jinxReverse':
+        for (const ball of this.balls) ball.vx *= -1;
+        break;
+      case 'koboldCache':
+        this.powerUps.push({
+          x: clampNumber(this.player.x + 90, 40, COURT_WIDTH - 40),
+          y: clampNumber(y, 40, COURT_HEIGHT - 40),
+          type: this.rng.pick(POWERUP_TYPES),
+          life: 10,
+        });
+        break;
+      case 'latchGrow':
+        this.growTimer = 5;
+        break;
+      case 'murkPhase':
+        this.slowmoTimer = 3.5;
+        break;
+      case 'nibbleBoost':
+        this.boostBalls(1.25, 1.05, false);
+        this.coins += Math.round(10 * (1 + this.stack('greedy') * 0.3));
+        break;
+      case 'owlGlare':
+        this.aiFocusTimer = 0;
+        this.hexPulseTimer = 0.8;
+        this.ai.y += (this.rng.next() - 0.5) * 40;
+        this.clamp(this.ai);
+        break;
+      case 'puckCurve':
+        for (const ball of this.balls) {
+          if (ball.owner !== 'ai') ball.vy *= 1.4;
+        }
+        if (this.balls.length === 0) this.spawnHelperBall(y, 0.6);
+        break;
+      case 'quillEcho':
+        this.spawnHelperBall(y);
+        this.spawnHelperBall(y + (this.rng.next() - 0.5) * 24);
+        break;
+      case 'ravelUnravel':
+        this.timePoolTimer = 1.8;
+        this.shrinkAi(3);
+        break;
+      case 'spindleBind':
+        this.hasShield = true;
+        this.shrinkAi(3);
+        break;
+      case 'scrollDuplicate':
+        for (const ball of [...this.balls]) {
+          this.balls.push({
+            x: ball.x,
+            y: ball.y + (this.rng.next() - 0.5) * 16,
+            vx: ball.vx,
+            vy: -ball.vy * 0.85,
+            r: Math.max(6, ball.r - 1),
+            owner: ball.owner ?? 'player',
+          });
+        }
+        if (this.balls.length > 0) this.waitingForBall = false;
+        break;
+      case 'taxDrain':
+        if (this.rivalPoints > 0) this.rivalPoints -= 1;
+        else this.coins += Math.round(15 * (1 + this.stack('greedy') * 0.3));
+        break;
+      case 'lienLock':
+        this.hasShield = true;
+        this.rallyHeat = Math.min(12, this.rallyHeat + 2);
+        break;
+      case 'clerkServe':
+        if (this.waitingForBall) {
+          this.resetBall();
+          this.waitingForBall = false;
+          this.ballResetTimer = 0;
+        } else {
+          this.spawnHelperBall(y);
+        }
+        break;
+      case 'garnetRush':
+        this.boostBalls(1.8, 1.15, true);
+        break;
+      case 'warrantFreeze':
+        this.aiStunTimer = 3;
+        this.aiFocusTimer = 0;
+        break;
+      case 'breachLoophole':
+        this.aiShield = false;
+        this.boostBalls(1.5, 1.05, true);
+        break;
+      case 'chamberHalt':
+        this.slowmoTimer = 4;
+        break;
+    }
+    return true;
+  }
+
+  private spawnHelperBall(y: number, vySpread = 1) {
+    this.balls.push({
+      x: this.player.x + 30,
+      y,
+      vx: this.ballSpeed * 1.25,
+      vy: (this.rng.next() - 0.5) * this.ballSpeed * vySpread,
+      r: 7,
+      owner: 'player',
+    });
+    this.waitingForBall = false;
+  }
+
+  private boostBalls(vxMult: number, vyMult: number, ensureBall: boolean) {
+    for (const ball of this.balls) {
+      ball.vx = Math.abs(ball.vx) * vxMult;
+      ball.vy *= vyMult;
+    }
+    if (ensureBall && this.balls.length === 0) {
+      const y = this.player.y + this.player.h / 2;
+      this.balls.push({ x: this.player.x + 30, y, vx: this.ballSpeed * vxMult, vy: 0, r: 8, owner: 'player' });
       this.waitingForBall = false;
     }
-    if (this.familiar.abilityId === 'ballAcceleration') {
-      for (const ball of this.balls) {
-        ball.vx = Math.abs(ball.vx) * 1.45;
-        ball.vy *= 1.1;
-      }
-      if (this.balls.length === 0) {
-        this.balls.push({ x: this.player.x + 30, y, vx: this.ballSpeed * 1.6, vy: 0, r: 8, owner: 'player' });
-        this.waitingForBall = false;
-      }
-    }
-    if (this.familiar.abilityId === 'shieldWard') this.hasShield = true;
-    return true;
+  }
+
+  private shrinkAi(duration: number) {
+    this.aiEffect = 'shrink';
+    this.aiEffectTimer = duration;
+    this.ai.h = 40;
+    this.clamp(this.ai);
   }
 
   choosePerk(perkId: string) {
@@ -379,6 +555,7 @@ export class RunEngine {
     this.timePoolTimer = Math.max(0, this.timePoolTimer - dt);
     this.slowmoTimer = Math.max(0, this.slowmoTimer - dt);
     this.petCooldown = Math.max(0, this.petCooldown - dt);
+    this.aiStunTimer = Math.max(0, this.aiStunTimer - dt);
     this.hexPulseTimer = Math.max(0, this.hexPulseTimer - dt);
     this.aiEffectTimer = Math.max(0, this.aiEffectTimer - dt);
     this.aiFocusTimer = Math.max(0, this.aiFocusTimer - dt);
@@ -440,7 +617,10 @@ export class RunEngine {
       ENDURANCE_SHRINK_FLOOR,
       1 - Math.max(0, this.totalRoundsWon - ENDURANCE_SHRINK_START_ROUND) * ENDURANCE_SHRINK_PER_ROUND,
     );
-    this.paddleHeight = 80 * (1 + this.stack('bigRacket') * 0.2) * enduranceScale;
+    this.paddleHeight = 80
+      * (1 + (this.cfg.upgrades.paddleReach ?? 0) * 0.05)
+      * (1 + this.stack('bigRacket') * 0.2)
+      * enduranceScale;
     // Round target rises with depth but holds at the base for the opening rounds.
     this.pointsNeeded = Math.min(ROUND_POINTS_MAX, ROUND_POINTS_BASE + Math.floor(this.totalRoundsWon / ROUND_POINTS_STEP));
     this.maxHp = this.cfg.baseHp + (this.cfg.upgrades.startHp ?? 0) + this.stack('tanky');
@@ -486,6 +666,7 @@ export class RunEngine {
   }
 
   private moveAI(dt: number) {
+    if (this.aiStunTimer > 0) return;
     const threats = this.balls.filter((ball) => ball.vx > 0);
     let targetY = COURT_HEIGHT / 2;
     // Enemy pet "focus" skill: for its duration the AI reads the ball better and jitters less.
@@ -617,7 +798,10 @@ export class RunEngine {
   private hitPaddles(ball: Ball) {
     if (ball.vx < 0 && overlaps(ball, this.player)) {
       ball.owner = 'player';
-      this.rallyHeat = Math.min(12, this.rallyHeat + 1);
+      this.rallyHeat = Math.min(
+        12,
+        Math.round((this.rallyHeat + 1 + (this.cfg.upgrades.rallyHeat ?? 0) * 0.2) * 10) / 10,
+      );
       const newBand = this.rallyHeatBand();
       ball.vx = Math.abs(ball.vx);
       ball.vy += paddleOffset(ball, this.player) * 2.5;
@@ -680,7 +864,9 @@ export class RunEngine {
 
     this.roundWon = true;
     this.totalRoundsWon += 1;
+    if (!this.roundDamageTaken) this.noDamageRoundsWon += 1;
     this.winStreak += 1;
+    this.bestWinStreakInRun = Math.max(this.bestWinStreakInRun, this.winStreak);
     this.roundsWonInAct += 1;
     if (this.mode === 'daily' && this.currentAct && this.roundsWonInAct >= this.currentAct.roundsToClear) {
       this.completeAct();
@@ -787,17 +973,24 @@ export class RunEngine {
       const owner: Combatant = ball.owner ?? (ball.vx >= 0 ? 'player' : 'ai');
       for (const pickup of [...this.powerUps]) {
         if (Math.hypot(ball.x - pickup.x, ball.y - pickup.y) < ball.r + 16) {
-          this.applyPowerUp(pickup.type, owner);
+          const effect = this.applyPowerUp(pickup.type, owner);
           if (owner === 'player') this.powerupsCollected += 1;
-          this.recordCritterCollection({ actor: pickup, kind: 'powerup', type: pickup.type, hostile: false, owner });
+          this.recordCritterCollection({ actor: pickup, kind: 'powerup', type: pickup.type, hostile: false, owner, ...effect });
           this.powerUps = this.powerUps.filter((candidate) => candidate !== pickup);
         }
       }
       for (const creature of [...this.creatures]) {
         if (Math.hypot(ball.x - creature.x, ball.y - creature.y) < ball.r + 14) {
-          this.applyCreature(creature.type, owner);
+          const effect = this.applyCreature(creature.type, owner);
           if (owner === 'player') this.creatureHits += 1;
-          this.recordCritterCollection({ actor: creature, kind: 'creature', type: creature.type, hostile: creature.type === 'demon' || creature.type === 'blob', owner });
+          this.recordCritterCollection({
+            actor: creature,
+            kind: 'creature',
+            type: creature.type,
+            hostile: creature.type === 'demon' || creature.type === 'blob',
+            owner,
+            ...effect,
+          });
           this.creatures = this.creatures.filter((candidate) => candidate !== creature);
         }
       }
@@ -809,8 +1002,8 @@ export class RunEngine {
     if (this.critterCollections.length > 64) this.critterCollections.shift();
   }
 
-  private applyPowerUp(type: PowerUpType, owner: Combatant = 'player') {
-    if (owner === 'ai') { this.applyPowerUpToAI(type); return; }
+  private applyPowerUp(type: PowerUpType, owner: Combatant = 'player'): Pick<CritterCollection, 'label' | 'tone'> {
+    if (owner === 'ai') return this.applyPowerUpToAI(type);
     if (type === 'grow') this.growTimer = 6;
     if (type === 'multiball' && this.balls[0]) {
       const ball = this.balls[0];
@@ -820,74 +1013,105 @@ export class RunEngine {
     if (type === 'slowmo') this.slowmoTimer = 4;
     if (type === 'shield') this.hasShield = true;
     if (type === 'heart') {
-      if (this.hp < this.maxHp) this.hp += 1;
-      else this.coins += Math.round(15 * (1 + this.stack('greedy') * 0.3));
+      if (this.hp < this.maxHp) {
+        this.hp += 1;
+        return { label: '+1 HP', tone: 'buff' };
+      }
+      this.coins += Math.round(15 * (1 + this.stack('greedy') * 0.3));
+      return { label: '+COINS', tone: 'neutral' };
     }
+    const labels: Record<Exclude<PowerUpType, 'heart'>, Pick<CritterCollection, 'label' | 'tone'>> = {
+      grow: { label: 'GROW', tone: 'buff' },
+      multiball: { label: 'SPLIT', tone: 'buff' },
+      slowmo: { label: 'SLOW', tone: 'buff' },
+      shield: { label: 'SHIELD', tone: 'buff' },
+    };
+    return labels[type];
   }
 
   // Power-ups the enemy knocks into buff the enemy, not the player.
-  private applyPowerUpToAI(type: PowerUpType) {
+  private applyPowerUpToAI(type: PowerUpType): Pick<CritterCollection, 'label' | 'tone'> {
     if (type === 'grow') {
       this.aiEffect = 'grow';
       this.aiEffectTimer = 6;
       this.ai.h = 128;
       this.clamp(this.ai);
-    } else if (type === 'multiball' && this.balls[0]) {
+      return { label: 'ENEMY GROW', tone: 'debuff' };
+    }
+    if (type === 'multiball' && this.balls[0]) {
       const ball = this.balls[0];
       this.balls.push({ x: ball.x, y: ball.y, vx: -Math.abs(ball.vx || this.ballSpeed), vy: ball.vy * 0.8, r: 6, owner: 'ai' });
-    } else {
-      // shield / heart / slowmo → a defensive ward for the enemy paddle.
-      this.aiShield = true;
+      return { label: 'ENEMY SPLIT', tone: 'debuff' };
     }
+    this.aiShield = true;
+    return { label: 'ENEMY WARD', tone: 'debuff' };
   }
 
-  private applyCreature(type: CreatureType, owner: Combatant = 'player') {
-    if (owner === 'ai') { this.applyCreatureToAI(type); return; }
-    if (type === 'ghost') this.coins += 15;
+  private applyCreature(type: CreatureType, owner: Combatant = 'player'): Pick<CritterCollection, 'label' | 'tone'> {
+    if (owner === 'ai') return this.applyCreatureToAI(type);
+    if (type === 'ghost') {
+      this.coins += 15;
+      return { label: '+15 COIN', tone: 'buff' };
+    }
     if (type === 'demon') {
       for (const ball of this.balls) {
         ball.vx *= 1.3;
         ball.vy *= 1.3;
       }
+      return { label: 'FASTER!', tone: 'debuff' };
     }
     if (type === 'fairy') {
-      if (this.hp < this.maxHp) this.hp += 1;
-      else this.coins += 20;
+      if (this.hp < this.maxHp) {
+        this.hp += 1;
+        return { label: '+1 HP', tone: 'buff' };
+      }
+      this.coins += 20;
+      return { label: '+20 COIN', tone: 'neutral' };
     }
-    if (type === 'blob') this.applyBlobEffect();
+    return this.applyBlobEffect();
   }
 
   // Creatures the enemy knocks into serve the enemy: demons still fling every ball faster (shared chaos),
   // everything else hardens the enemy with a ward.
-  private applyCreatureToAI(type: CreatureType) {
+  private applyCreatureToAI(type: CreatureType): Pick<CritterCollection, 'label' | 'tone'> {
     if (type === 'demon') {
       for (const ball of this.balls) {
         ball.vx *= 1.3;
         ball.vy *= 1.3;
       }
-    } else {
-      this.aiShield = true;
+      return { label: 'CHAOS', tone: 'debuff' };
     }
+    this.aiShield = true;
+    return { label: 'ENEMY WARD', tone: 'debuff' };
   }
 
-  private applyBlobEffect() {
+  private applyBlobEffect(): Pick<CritterCollection, 'label' | 'tone'> {
     const roll = Math.floor(this.rng.next() * 5);
-    if (roll === 0) this.coins += 25;
+    if (roll === 0) {
+      this.coins += 25;
+      return { label: '+25 COIN', tone: 'buff' };
+    }
     if (roll === 1 && this.balls[0]) {
       const ball = this.balls[0];
       this.balls.push({ x: ball.x, y: ball.y, vx: ball.vx, vy: -ball.vy, r: 6 });
+      return { label: 'SPLIT', tone: 'buff' };
     }
-    if (roll === 2) for (const ball of this.balls) ball.vx *= -1;
+    if (roll === 2) {
+      for (const ball of this.balls) ball.vx *= -1;
+      return { label: 'REVERSE', tone: 'neutral' };
+    }
     if (roll === 3) {
       this.aiEffect = 'shrink';
       this.aiEffectTimer = 4;
       this.ai.h = 40;
       this.clamp(this.ai);
+      return { label: 'SHRINK', tone: 'buff' };
     }
-    if (roll === 4) for (const ball of this.balls) {
+    for (const ball of this.balls) {
       ball.vx *= 1.2;
       ball.vy *= 1.2;
     }
+    return { label: 'BOOST', tone: 'neutral' };
   }
 
   private isInTimePool(ball: Ball) {

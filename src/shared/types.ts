@@ -2,7 +2,13 @@ export type RunMode = 'standard' | 'daily';
 
 export type PowerUpType = 'grow' | 'multiball' | 'slowmo' | 'shield' | 'heart';
 export type CreatureType = 'ghost' | 'demon' | 'fairy' | 'blob';
-export type FamiliarId = 'mossbit' | 'wispit' | 'cindlet' | 'bramblet' | 'moonmote' | 'voltkit';
+export type FamiliarId =
+  | 'mossbit' | 'wispit' | 'cindlet' | 'bramblet' | 'moonmote' | 'voltkit'
+  | 'ledgerbat' | 'gavelkin'
+  | 'ashling' | 'bogmaw' | 'coaleye' | 'dewdrop' | 'emberling' | 'fennec' | 'glint' | 'hexrat'
+  | 'irisk' | 'jinx' | 'kobold' | 'latchling' | 'murk' | 'niblet' | 'owlet' | 'puck' | 'quill'
+  | 'ravel' | 'spindle'
+  | 'scrollimp' | 'taxwisp' | 'lienling' | 'clerkowl' | 'garnetbat' | 'warrantling' | 'breachimp' | 'chambergeist';
 
 export type ArenaRuleId = 'runeBumpers' | 'warpGates' | 'gravityWell' | 'stormCourt';
 export type EnemyArchetypeId = 'warden' | 'splitter' | 'hexer';
@@ -41,6 +47,7 @@ export interface PlayerProfile {
   lastDailyClearDate: string | null;
   totalRuns: number;
   totalCoins: number;
+  totalFamiliarAbilityUses: number;
   achievements: string[];
   dailyArenaClears: ArenaRuleId[];
   dailyEnemyClears: EnemyArchetypeId[];
@@ -99,6 +106,7 @@ export interface ReplayedRunResult {
   gameOver: boolean;
   actsCleared: number;
   reachedRound: number;
+  bestWinStreakInRun: number;
   score: number;
   coinsEarned: number;
   heatBonusCoins: number;

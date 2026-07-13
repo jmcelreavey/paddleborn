@@ -6,8 +6,8 @@ const LORA_DIR = new URL('./lora-sources/', import.meta.url);
 mkdirSync(LORA_DIR, { recursive: true });
 
 const CELL = 64;
-const COLS = 8;
-const ROWS = 45;
+const COLS = 16;
+const ROWS = 96;
 const width = CELL * COLS;
 const height = CELL * ROWS;
 const pixels = new Uint8Array(width * height * 4);
@@ -101,6 +101,12 @@ function blitLoraIntoSprite(s, png, pad = 0.9) {
 }
 
 function addSprite(name, draw) { if (frameIndex >= COLS * ROWS) throw new Error(`Atlas capacity exceeded by ${name}`); const s = makeSprite(); draw(s); const [ox, oy] = frameOrigin(); for (let y = 0; y < CELL; y += 1) for (let x = 0; x < CELL; x += 1) { const si = (y * CELL + x) * 4; if (s.buf[si + 3] === 0) continue; const di = ((oy + y) * width + ox + x) * 4; pixels[di] = s.buf[si]; pixels[di + 1] = s.buf[si + 1]; pixels[di + 2] = s.buf[si + 2]; pixels[di + 3] = s.buf[si + 3]; } registerFrame(name); }
+function addAnimFromLora(base, n, fallback, pad = 0.9) {
+  for (let f = 0; f < n; f += 1) {
+    const name = f === 0 ? base : `${base}_${f}`;
+    addSpriteFromLora(name, (s) => fallback(s, f, n), pad);
+  }
+}
 function addSpriteFromLora(name, fallback, pad = 0.9) {
   const png = loadLoraPng(name);
   if (png) addSprite(name, (s) => { blitLoraIntoSprite(s, png, pad); s.outline(PAL.ink); });
@@ -311,14 +317,23 @@ const WEAPON_SKINS = [
   ['paddle.matrix', PAL.green, 'hammer'], ['paddle.royal', PAL.purple, 'staff'], ['paddle.gold', PAL.gold, 'greatsword'],
   ['paddle.aegis', PAL.steel, 'shield'], ['paddle.twin', PAL.pink, 'daggers'], ['paddle.scythe', PAL.bone, 'scythe'],
   ['paddle.lance', PAL.cyan, 'lance'], ['paddle.ai', PAL.red, 'sword'],
+  ['paddle.rustbrand', PAL.ember, 'sword'], ['paddle.cobalt', PAL.blue, 'rapier'], ['paddle.emberbrand', PAL.fire, 'axe'],
+  ['paddle.frostbite', PAL.cyan, 'lance'], ['paddle.bonehook', PAL.bone, 'scythe'], ['paddle.venomlash', PAL.green, 'daggers'],
+  ['paddle.sanctum', PAL.purple, 'staff'], ['paddle.obsidian', PAL.steel, 'hammer'], ['paddle.chainwhip', PAL.iron, 'sword'],
+  ['paddle.reedbow', PAL.moss, 'rapier'], ['paddle.quarry', PAL.bone, 'hammer'], ['paddle.vermin', PAL.green, 'daggers'],
+  ['paddle.oathkeeper', PAL.gold, 'greatsword'], ['paddle.eclipse', PAL.purple, 'staff'], ['paddle.bastion', PAL.steel, 'shield'],
+  ['paddle.daily.ledgerblade', PAL.gold, 'greatsword'], ['paddle.daily.bailiff', PAL.steel, 'staff'], ['paddle.daily.gavel', PAL.purple, 'daggers'],
+  ['paddle.daily.debtor', PAL.bone, 'scythe'], ['paddle.daily.penitent', PAL.fire, 'axe'], ['paddle.daily.foreclosure', PAL.green, 'hammer'],
+  ['paddle.daily.notice', PAL.cyan, 'lance'], ['paddle.daily.summons', PAL.pink, 'rapier'], ['paddle.daily.seizure', PAL.red, 'scythe'],
+  ['paddle.daily.receivership', PAL.moss, 'hammer'],
 ];
 for (const [key, ramp, kind] of WEAPON_SKINS) {
-  addAnim(`${key}.idle`, 4, (s, f, n) => drawWeapon(s, kind, ramp, 'idle', f / n));
+  addAnimFromLora(`${key}.idle`, 2, (s, f, n) => drawWeapon(s, kind, ramp, 'idle', f / n), 0.82);
   addAnim(`${key}.strike`, 6, (s, f) => drawWeapon(s, kind, ramp, 'strike', 0, f));
   addAnim(`${key}.recover`, 3, (s, f) => drawWeapon(s, kind, ramp, 'recover', 0, f));
   for (const pose of ['slow', 'ability']) addSprite(`${key}.${pose}`, (s) => drawWeapon(s, kind, ramp, pose));
 }
-addAnim('paddle.ai.idle', 4, (s, f, n) => drawWeapon(s, 'sword', PAL.red, 'idle', f / n));
+addAnimFromLora('paddle.ai.idle', 2, (s, f, n) => drawWeapon(s, 'sword', PAL.red, 'idle', f / n), 0.82);
 
 // ===========================================================================
 // BALLS — shaded, animated shimmer (4-frame spin).
@@ -327,8 +342,18 @@ const BALL_SKINS = [
   ['ball.classic', PAL.white, 'orb'], ['ball.comet', PAL.gold, 'comet'], ['ball.plasma', PAL.pink, 'diamond'],
   ['ball.ice', PAL.cyan, 'crystal'], ['ball.void', PAL.red, 'void'], ['ball.rune', PAL.ember, 'rune'],
   ['ball.moon', PAL.purple, 'moon'], ['ball.thorn', PAL.green, 'thorn'], ['ball.mimic', PAL.red, 'mimic'],
+  ['ball.ash', PAL.bone, 'orb'], ['ball.bloodpearl', PAL.red, 'void'], ['ball.cobaltorb', PAL.blue, 'crystal'],
+  ['ball.copper', PAL.gold, 'comet'], ['ball.embercore', PAL.fire, 'diamond'], ['ball.fossil', PAL.bone, 'orb'],
+  ['ball.gale', PAL.cyan, 'crystal'], ['ball.hatchling', PAL.gold, 'mimic'], ['ball.inkdrop', PAL.purple, 'rune'],
+  ['ball.jade', PAL.green, 'thorn'], ['ball.kiln', PAL.fire, 'diamond'], ['ball.lava', PAL.red, 'void'],
+  ['ball.oracle', PAL.purple, 'rune'], ['ball.prism', PAL.pink, 'diamond'], ['ball.quartz', PAL.white, 'orb'],
+  ['ball.rustorb', PAL.ember, 'comet'],
+  ['ball.daily.lien', PAL.red, 'void'], ['ball.daily.garnish', PAL.gold, 'orb'], ['ball.daily.warrant', PAL.gold, 'comet'],
+  ['ball.daily.interest', PAL.pink, 'diamond'], ['ball.daily.breach', PAL.ember, 'rune'], ['ball.daily.forfeit', PAL.red, 'mimic'],
+  ['ball.daily.collateral', PAL.green, 'thorn'], ['ball.daily.contempt', PAL.red, 'void'], ['ball.daily.repossession', PAL.cyan, 'crystal'],
+  ['ball.daily.usury', PAL.gold, 'comet'],
 ];
-for (const [key, ramp, shape] of BALL_SKINS) addAnim(key, 4, (s, f, n) => {
+function drawBallSkin(s, ramp, shape, f, n) {
   const cx = 32, cy = 32, p = f / n, ang = p * Math.PI * 2, pulse = 0.5 + 0.5 * Math.sin(ang);
   if (shape === 'comet') { for (let i = 0; i < 15; i += 1) s.disc(cx - 11 - i, cy + Math.sin(ang + i * 0.4) * 2, Math.max(1, 8 - i * 0.6), PAL.fire[i < 6 ? 3 : 1], 0.9 - i * 0.05); s.orb(cx, cy, 11, 11, ramp); s.dot(cx - 3 + Math.cos(ang) * 3, cy - 3, PAL.white[3]); s.outline(PAL.ink); return; }
   if (shape === 'diamond') { s.tri(cx, cy - 15, cx - 12, cy, cx + 12, cy, ramp[2]); s.tri(cx, cy + 15, cx - 12, cy, cx + 12, cy, ramp[1]); s.tri(cx, cy - 15, cx - 6, cy, cx, cy, ramp[3]); s.dot(cx - 3, cy - 4 + Math.round(pulse * 3), PAL.white[3]); s.glow(cx, cy, 10, ramp[3], 0.25 * pulse); s.outline(PAL.ink); return; }
@@ -339,7 +364,10 @@ for (const [key, ramp, shape] of BALL_SKINS) addAnim(key, 4, (s, f, n) => {
   if (shape === 'rune') { s.orb(cx, cy, 12, 12, ramp); const gp = 0.5 + 0.5 * Math.sin(ang); s.line(cx - 5, cy - 5, cx + 5, cy + 5, PAL.gold[3], gp); s.line(cx + 5, cy - 5, cx - 5, cy + 5, PAL.gold[3], gp); s.disc(cx, cy, 1.5, PAL.gold[4], gp); s.outline(PAL.ink); return; }
   if (shape === 'mimic') { s.rect(cx - 12, cy - 8, 24, 18, ramp[1]); s.rect(cx - 12, cy - 8, 24, 6, ramp[2]); s.rect(cx - 12, cy - 12, 24, 5, PAL.brass[1]); const open = Math.round(pulse * 3); for (let i = -10; i <= 10; i += 5) s.tri(cx + i, cy - 2 - open, cx + i + 2, cy + 3, cx + i + 4, cy - 2 - open, PAL.white[3]); s.eye(cx - 5, cy - 4, 2); s.eye(cx + 5, cy - 4, 2); s.outline(PAL.ink); return; }
   s.orb(cx, cy, 12, 12, ramp); s.disc(cx - 5 + Math.cos(ang) * 3, cy - 5, 1.5, PAL.white[3], 0.8); s.outline(PAL.ink);
-});
+}
+for (const [key, ramp, shape] of BALL_SKINS) {
+  addAnimFromLora(key, 2, (s, f, n) => drawBallSkin(s, ramp, shape, f, n), 0.88);
+}
 
 // ===========================================================================
 // CREATURES — Digimon/Pokemon-ish monsters. 2-frame idle + happy + angry.
@@ -361,7 +389,10 @@ function drawCreature(s, type, state, f = 0) {
   else { const R = PAL.green; for (const side of [-1, 1]) { const wf = Math.round(Math.sin(f * 2) * 3); s.ellipse(32 + side * 15, 30 + hop - wf, 9, 13, PAL.cyan[3], 0.85); s.ellipse(32 + side * 15, 30 + hop - wf, 6, 9, PAL.cyan[4], 0.6); s.line(32 + side * 8, 32 + hop, 32 + side * 22, 26 + hop - wf, PAL.cyan[1]); } s.orb(32, 36 + hop, 9, 12, R); s.disc(32, 20 + hop, 7, PAL.bone[2]); s.ellipse(32, 18 + hop, 8, 4, PAL.gold[2]); s.line(28, 14 + hop, 25, 9 + hop, PAL.gold[2]); s.line(36, 14 + hop, 39, 9 + hop, PAL.gold[2]); s.dot(25, 9 + hop, PAL.gold[4]); s.dot(39, 9 + hop, PAL.gold[4]); face(s, 32, 20 + hop, 4, 2, state, '#112233', blink); if (state === 'happy') s.dot(32, 25 + hop, PAL.pink[3]); }
   s.outline(PAL.ink);
 }
-for (const type of ['ghost', 'demon', 'fairy', 'blob']) { addAnim(`creature.${type}.idle`, 2, (s, f) => drawCreature(s, type, 'idle', f)); for (const st of ['happy', 'angry']) addSprite(`creature.${type}.${st}`, (s) => drawCreature(s, type, st)); }
+for (const type of ['ghost', 'demon', 'fairy', 'blob']) {
+  addAnimFromLora(`creature.${type}.idle`, 2, (s, f) => drawCreature(s, type, 'idle', f), 0.86);
+  for (const st of ['happy', 'angry']) addSprite(`creature.${type}.${st}`, (s) => drawCreature(s, type, st));
+}
 
 // ===========================================================================
 // POWERUPS — item critters. 2-frame idle + happy + angry.
@@ -376,7 +407,10 @@ function drawPowerup(s, type, state, f = 0) {
   else { const R = PAL.pink; s.disc(cx - 6, 32 + hop, 7, R[2]); s.disc(cx + 6, 32 + hop, 7, R[2]); s.tri(cx - 12, 35 + hop, cx + 12, 35 + hop, cx, 50 + hop, R[1]); s.disc(cx - 6, 30 + hop, 4, R[3]); s.disc(cx + 6, 30 + hop, 4, R[3]); s.dot(cx - 8, 29 + hop, PAL.white[3]); face(s, cx, 36 + hop, 5, 2, state, PAL.shadow, blink); }
   s.outline(PAL.ink);
 }
-for (const type of ['grow', 'multiball', 'slowmo', 'shield', 'heart']) { addAnim(`powerup.${type}.idle`, 2, (s, f) => drawPowerup(s, type, 'idle', f)); for (const st of ['happy', 'angry']) addSprite(`powerup.${type}.${st}`, (s) => drawPowerup(s, type, st)); }
+for (const type of ['grow', 'multiball', 'slowmo', 'shield', 'heart']) {
+  addAnimFromLora(`powerup.${type}.idle`, 2, (s, f) => drawPowerup(s, type, 'idle', f), 0.86);
+  for (const st of ['happy', 'angry']) addSprite(`powerup.${type}.${st}`, (s) => drawPowerup(s, type, st));
+}
 
 // ===========================================================================
 // FAMILIARS — companions. 2-frame idle, cheer, sad, 2-frame active.
@@ -387,18 +421,32 @@ function famFace(s, cx, ey, gap, state, blink = false) {
 }
 function aura(s, ramp, p) { const a = p * Math.PI * 2; for (let k = 0; k < 6; k += 1) { const an = a + (k / 6) * Math.PI * 2; s.disc(32 + Math.cos(an) * 24, 34 + Math.sin(an) * 22, 2, ramp[3]); s.dot(32 + Math.cos(an) * 24, 34 + Math.sin(an) * 22, ramp[4]); } s.glow(32, 36, 22, ramp[2], 0.3); }
 function drawFamiliar(s, id, state, f = 0) {
+  const visualId = FAMILIAR_VISUAL[id] ?? id;
   const hop = state === 'cheer' ? -5 : state === 'sad' ? 2 : Math.round(Math.sin((f / 2) * Math.PI * 2) * 2);
   const blink = f === 1 && state === 'idle'; s.groundShadow(32, 55, 14, 4, 0.26);
-  if (state === 'active') aura(s, PAL[id === 'mossbit' || id === 'bramblet' ? 'green' : id === 'cindlet' ? 'fire' : id === 'voltkit' ? 'gold' : id === 'moonmote' ? 'night' : 'purple'], f / 2);
-  if (id === 'mossbit') { const R = PAL.green; s.orb(32, 40 + hop, 15, 13, R); s.ellipse(21, 49 + hop, 5, 4, R[1]); s.ellipse(43, 49 + hop, 5, 4, R[1]); s.rect(30, 22 + hop, 4, 9, PAL.moss[2]); s.ellipse(27, 20 + hop, 6, 4, PAL.green[3]); s.ellipse(37, 18 + hop, 6, 4, PAL.green[3]); famFace(s, 32, 38 + hop, 7, state, blink); s.dot(24, 45 + hop, PAL.pink[3], 0.7); s.dot(40, 45 + hop, PAL.pink[3], 0.7); }
-  else if (id === 'wispit') { const R = PAL.purple; s.ellipse(32, 34 + hop, 11, 15, R[2]); s.ellipse(33, 38 + hop, 9, 12, R[1]); s.disc(32, 28 + hop, 9, PAL.pink[3], 0.6); s.disc(32, 28 + hop, 6, PAL.pink[4], 0.7); s.ellipse(20, 34 + hop, 4, 6, R[2]); s.ellipse(44, 34 + hop, 4, 6, R[2]); for (let i = 0; i < 4; i += 1) s.dot(32 + Math.sin(i + f) * 5, 46 + hop + i * 2, R[i % 2 ? 3 : 1]); famFace(s, 32, 30 + hop, 6, state, blink); }
-  else if (id === 'cindlet') { const R = PAL.fire; s.orb(32, 40 + hop, 14, 12, PAL.ember); const fl = Math.round(Math.sin(f * 3) * 2); s.tri(24, 26 + hop, 32, 8 + hop - fl, 40, 26 + hop, R[2]); s.tri(27, 26 + hop, 32, 14 + hop - fl, 37, 26 + hop, R[3]); s.tri(30, 24 + hop, 32, 16 + hop - fl, 34, 24 + hop, PAL.gold[4]); s.ellipse(20, 46 + hop, 4, 4, PAL.ember[1]); s.ellipse(44, 46 + hop, 4, 4, PAL.ember[1]); famFace(s, 32, 40 + hop, 7, state, blink); }
-  else if (id === 'bramblet') { const R = PAL.moss; s.orb(32, 40 + hop, 16, 13, R); for (const [dx, dy] of [[-14, -10], [14, -10], [-16, 0], [16, 0], [0, -14]]) s.tri(32 + dx * 0.8, 40 + hop + dy, 32 + dx, 34 + hop + dy, 32 + dx * 0.8 + 3, 40 + hop + dy, PAL.green[1]); s.rect(18, 48 + hop, 6, 6, PAL.wood[1]); s.rect(40, 48 + hop, 6, 6, PAL.wood[1]); s.disc(24, 30 + hop, 2, PAL.red[2]); s.disc(40, 30 + hop, 2, PAL.red[2]); famFace(s, 32, 40 + hop, 7, state, blink); }
-  else if (id === 'moonmote') { const R = PAL.night; s.orb(32, 38 + hop, 14, 14, R); s.ellipse(38, 30 + hop, 8, 9, PAL.night[3]); s.disc(24, 46 + hop, 1.5, PAL.bone[3]); s.disc(44, 44 + hop, 1.5, PAL.bone[3]); s.disc(20, 30 + hop, 1, PAL.bone[3]); s.tri(30, 20 + hop, 32, 12 + hop, 34, 20 + hop, PAL.cyan[3]); famFace(s, 32, 38 + hop, 7, state, blink); s.dot(26 + Math.round(Math.sin(f) * 2), 46 + hop, PAL.cyan[3]); }
+  if (state === 'active') aura(s, PAL[visualId === 'mossbit' || visualId === 'bramblet' ? 'green' : visualId === 'cindlet' ? 'fire' : visualId === 'voltkit' ? 'gold' : visualId === 'moonmote' ? 'night' : 'purple'], f / 2);
+  if (visualId === 'mossbit') { const R = PAL.green; s.orb(32, 40 + hop, 15, 13, R); s.ellipse(21, 49 + hop, 5, 4, R[1]); s.ellipse(43, 49 + hop, 5, 4, R[1]); s.rect(30, 22 + hop, 4, 9, PAL.moss[2]); s.ellipse(27, 20 + hop, 6, 4, PAL.green[3]); s.ellipse(37, 18 + hop, 6, 4, PAL.green[3]); famFace(s, 32, 38 + hop, 7, state, blink); s.dot(24, 45 + hop, PAL.pink[3], 0.7); s.dot(40, 45 + hop, PAL.pink[3], 0.7); }
+  else if (visualId === 'wispit') { const R = PAL.purple; s.ellipse(32, 34 + hop, 11, 15, R[2]); s.ellipse(33, 38 + hop, 9, 12, R[1]); s.disc(32, 28 + hop, 9, PAL.pink[3], 0.6); s.disc(32, 28 + hop, 6, PAL.pink[4], 0.7); s.ellipse(20, 34 + hop, 4, 6, R[2]); s.ellipse(44, 34 + hop, 4, 6, R[2]); for (let i = 0; i < 4; i += 1) s.dot(32 + Math.sin(i + f) * 5, 46 + hop + i * 2, R[i % 2 ? 3 : 1]); famFace(s, 32, 30 + hop, 6, state, blink); }
+  else if (visualId === 'cindlet') { const R = PAL.fire; s.orb(32, 40 + hop, 14, 12, PAL.ember); const fl = Math.round(Math.sin(f * 3) * 2); s.tri(24, 26 + hop, 32, 8 + hop - fl, 40, 26 + hop, R[2]); s.tri(27, 26 + hop, 32, 14 + hop - fl, 37, 26 + hop, R[3]); s.tri(30, 24 + hop, 32, 16 + hop - fl, 34, 24 + hop, PAL.gold[4]); s.ellipse(20, 46 + hop, 4, 4, PAL.ember[1]); s.ellipse(44, 46 + hop, 4, 4, PAL.ember[1]); famFace(s, 32, 40 + hop, 7, state, blink); }
+  else if (visualId === 'bramblet') { const R = PAL.moss; s.orb(32, 40 + hop, 16, 13, R); for (const [dx, dy] of [[-14, -10], [14, -10], [-16, 0], [16, 0], [0, -14]]) s.tri(32 + dx * 0.8, 40 + hop + dy, 32 + dx, 34 + hop + dy, 32 + dx * 0.8 + 3, 40 + hop + dy, PAL.green[1]); s.rect(18, 48 + hop, 6, 6, PAL.wood[1]); s.rect(40, 48 + hop, 6, 6, PAL.wood[1]); s.disc(24, 30 + hop, 2, PAL.red[2]); s.disc(40, 30 + hop, 2, PAL.red[2]); famFace(s, 32, 40 + hop, 7, state, blink); }
+  else if (visualId === 'moonmote') { const R = PAL.night; s.orb(32, 38 + hop, 14, 14, R); s.ellipse(38, 30 + hop, 8, 9, PAL.night[3]); s.disc(24, 46 + hop, 1.5, PAL.bone[3]); s.disc(44, 44 + hop, 1.5, PAL.bone[3]); s.disc(20, 30 + hop, 1, PAL.bone[3]); s.tri(30, 20 + hop, 32, 12 + hop, 34, 20 + hop, PAL.cyan[3]); famFace(s, 32, 38 + hop, 7, state, blink); s.dot(26 + Math.round(Math.sin(f) * 2), 46 + hop, PAL.cyan[3]); }
   else { const R = PAL.gold; s.orb(32, 40 + hop, 14, 12, R); s.tri(20, 30 + hop, 14, 14 + hop, 28, 28 + hop, R[2]); s.tri(44, 30 + hop, 50, 14 + hop, 36, 28 + hop, R[2]); s.tri(21, 28 + hop, 17, 18 + hop, 26, 27 + hop, PAL.ink); s.tri(43, 28 + hop, 47, 18 + hop, 38, 27 + hop, PAL.ink); s.disc(22, 44 + hop, 3, PAL.red[3], 0.7); s.disc(42, 44 + hop, 3, PAL.red[3], 0.7); const tw = Math.round(Math.sin(f * 2) * 2); s.line(46, 44 + hop, 54, 40 + hop + tw, PAL.gold[2]); s.tri(52, 42 + hop + tw, 58, 40 + hop + tw, 52, 46 + hop + tw, PAL.gold[3]); famFace(s, 32, 40 + hop, 7, state, blink); }
   s.outline(PAL.ink);
 }
-for (const id of ['mossbit', 'wispit', 'cindlet', 'bramblet', 'moonmote', 'voltkit']) { addAnim(`familiar.${id}.idle`, 2, (s, f) => drawFamiliar(s, id, 'idle', f)); for (const st of ['cheer', 'sad']) addSprite(`familiar.${id}.${st}`, (s) => drawFamiliar(s, id, st)); addAnim(`familiar.${id}.active`, 2, (s, f) => drawFamiliar(s, id, 'active', f)); }
+const FAMILIAR_VISUAL = {
+  mossbit: 'mossbit', wispit: 'wispit', cindlet: 'cindlet', bramblet: 'bramblet', moonmote: 'moonmote', voltkit: 'voltkit',
+  ledgerbat: 'wispit', gavelkin: 'voltkit', ashling: 'cindlet', bogmaw: 'mossbit', coaleye: 'bramblet', dewdrop: 'wispit',
+  emberling: 'cindlet', fennec: 'moonmote', glint: 'voltkit', hexrat: 'bramblet', irisk: 'voltkit', jinx: 'wispit',
+  kobold: 'mossbit', latchling: 'bramblet', murk: 'wispit', niblet: 'mossbit', owlet: 'moonmote', puck: 'cindlet',
+  quill: 'wispit', ravel: 'moonmote', spindle: 'bramblet', scrollimp: 'wispit', taxwisp: 'moonmote', lienling: 'bramblet',
+  clerkowl: 'moonmote', garnetbat: 'wispit', warrantling: 'bramblet', breachimp: 'cindlet', chambergeist: 'wispit',
+};
+const FAMILIAR_IDS = Object.keys(FAMILIAR_VISUAL);
+for (const id of FAMILIAR_IDS) {
+  addAnimFromLora(`familiar.${id}.idle`, 2, (s, f) => drawFamiliar(s, id, 'idle', f), 0.86);
+  for (const st of ['cheer', 'sad']) addSprite(`familiar.${id}.${st}`, (s) => drawFamiliar(s, id, st));
+  addAnim(`familiar.${id}.active`, 2, (s, f) => drawFamiliar(s, id, 'active', f));
+}
 
 // ===========================================================================
 // IMPACT / FEEDBACK EFFECTS — multi-frame bursts.
@@ -549,6 +597,41 @@ for (const id of ['rune.vitality', 'rune.coinMagnet', 'rune.fortune', 'rune.padd
   addSprite(id, (s) => drawRune(s, id));
 }
 
+function drawLogoPaddle(s) {
+  const cx = 32;
+  s.glow(cx, 28, 22, PAL.cyan, 0.3);
+  s.glow(cx, 28, 12, PAL.gold, 0.14);
+  s.groundShadow(cx, 54, 12, 3, 0.32);
+  s.rect(28, 34, 8, 18, PAL.wood[0]);
+  s.rect(29, 35, 6, 16, PAL.brown[1]);
+  for (let i = 0; i < 5; i += 1) s.hline(36 + i * 3, 29, 34, PAL.brass[1], 0.85);
+  s.rect(27, 50, 10, 4, PAL.brass[1]);
+  s.gem(cx, 52, 2, PAL.gold);
+  s.rect(18, 10, 28, 26, PAL.brass[0]);
+  s.rect(19, 11, 26, 24, PAL.gold[1]);
+  s.rect(20, 12, 24, 22, PAL.iron[0]);
+  s.rect(21, 13, 22, 20, PAL.night[1]);
+  for (const [dx, dy] of [[20, 12], [42, 12], [20, 32], [42, 32]]) s.dot(dx, dy, PAL.gold[3]);
+  s.ring(21, 13, 2, PAL.brass[2], 0.7);
+  s.ring(41, 13, 2, PAL.brass[2], 0.7);
+  s.line(22, 14, 40, 32, PAL.cyan[2], 0.55);
+  s.line(40, 14, 22, 32, PAL.cyan[2], 0.55);
+  s.gem(cx, 23, 3, PAL.cyan);
+  s.hline(18, 20, 44, PAL.gold[2], 0.45);
+  s.tri(32, 4, 26, 10, 38, 10, PAL.gold[2]);
+  s.dot(32, 5, PAL.gold[4]);
+  s.tri(28, 8, 24, 11, 28, 11, PAL.brass[2]);
+  s.tri(36, 8, 36, 11, 40, 11, PAL.brass[2]);
+  s.orb(44, 8, 6, 5, PAL.moss);
+  s.eye(42, 7, 1.5);
+  s.eye(46, 7, 1.5);
+  s.rect(43, 4, 2, 4, PAL.moss[2]);
+  s.ellipse(40, 4, 4, 2, PAL.green[3]);
+  s.dot(14, 18, PAL.gold[4], 0.85);
+  s.dot(50, 26, PAL.cyan[4], 0.75);
+  s.disc(12, 14, 1.5, PAL.gold[3], 0.65);
+}
+
 function drawCoinIcon(s) {
   const cx = 32;
   const cy = 34;
@@ -572,12 +655,12 @@ function drawUiIcon(s, id, ramp) {
     drawCoinIcon(s);
     return;
   }
+  if (id === 'ui.logo') {
+    drawLogoPaddle(s);
+    return;
+  }
   s.disc(32, 32, 28, PAL.wood[0]); s.disc(32, 32, 25, PAL.brown[1]); s.disc(32, 32, 22, PAL.shadow, 0.45); s.ring(32, 32, 24, PAL.brass[1], 0.85);
-  if (id === 'ui.crest') {
-    s.rect(22, 18, 20, 28, PAL.bone[2]); s.rect(24, 20, 16, 24, PAL.bone[3]); s.vline(32, 18, 46, PAL.brass[2]);
-    s.rect(16, 26, 32, 6, ramp[2]); s.rect(28, 20, 8, 22, PAL.white[2]); for (let i = 0; i < 4; i += 1) s.hline(22 + i * 4, 24, 40, PAL.ink, 0.35);
-    s.gem(32, 14, 4, PAL.gold);
-  } else if (id === 'ui.menu.standard') {
+  if (id === 'ui.menu.standard') {
     s.rect(18, 20, 28, 26, PAL.steel[1]); s.rect(22, 24, 20, 18, PAL.night[2]); s.disc(32, 33, 3, PAL.gold[3]); s.rect(30, 18, 4, 6, PAL.brass[2]);
   } else if (id === 'ui.menu.daily') {
     s.rect(18, 22, 28, 24, PAL.bone[2]); s.rect(18, 22, 28, 8, PAL.red[2]); s.disc(26, 36, 4, PAL.gold[2]); s.disc(38, 36, 4, PAL.cyan[2]); s.tri(32, 28, 28, 36, 36, 36, PAL.gold[3]);
@@ -600,10 +683,10 @@ function drawUiIcon(s, id, ramp) {
   }
 }
 for (const [id, ramp] of [
-  ['ui.crest', PAL.gold], ['ui.menu.standard', PAL.steel], ['ui.menu.daily', PAL.cyan], ['ui.menu.shop', PAL.fire],
+  ['ui.logo', PAL.gold], ['ui.menu.standard', PAL.steel], ['ui.menu.daily', PAL.cyan], ['ui.menu.shop', PAL.fire],
   ['ui.menu.board', PAL.blue], ['ui.menu.trophy', PAL.gold], ['ui.coin', PAL.gold], ['ui.category.paddle', PAL.steel],
   ['ui.category.ball', PAL.pink], ['ui.category.court', PAL.green], ['ui.category.familiar', PAL.purple], ['ui.category.upgrade', PAL.fire],
-]) addSpriteFromLora(id, (s) => { drawUiIcon(s, id, ramp); s.outline(PAL.ink); }, id === 'ui.crest' ? 0.88 : 0.84);
+]) addSpriteFromLora(id, (s) => { drawUiIcon(s, id, ramp); s.outline(PAL.ink); }, id === 'ui.logo' ? 0.9 : 0.84);
 
 // ===========================================================================
 // COURT PREVIEWS — mini-scene icons for armory list + detail panel.
@@ -754,6 +837,15 @@ function drawCourtPreview(s, id, f = 0, n = 1) {
     s.thickLine(32, 30, 26, 48, 2, PAL.white[3], 0.85); s.thickLine(32, 30, 38, 46, 2, PAL.cyan[4], 0.75);
     s.glow(32, 28, 12 + pulse * 6, PAL.cyan[3], 0.35);
     for (const [x, y] of [[12, 18], [52, 22]]) s.line(x, y, x + 4, y + 8, PAL.cyan[3], 0.55);
+  } else {
+    const hash = [...id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
+    const ramps = [PAL.purple, PAL.cyan, PAL.green, PAL.gold, PAL.ember];
+    const ramp = ramps[hash % ramps.length];
+    s.rect(8, 12, 48, 40, ramp[0]);
+    s.rect(12, 16, 40, 32, ramp[1], 0.85);
+    s.hline(22, 14, 50, ramp[3], 0.45);
+    s.glow(32, 34, 10 + (hash % 4), ramp[2], 0.18 + pulse * 0.1);
+    if (id.startsWith('daily.')) s.rect(24, 8, 16, 4, PAL.gold[2], 0.75);
   }
   s.outline(PAL.ink);
 }
@@ -761,6 +853,9 @@ function drawCourtPreview(s, id, f = 0, n = 1) {
 const COURT_PREVIEW_IDS = [
   'midnight', 'synthwave', 'terminal', 'sunset', 'deep', 'frost', 'fungal', 'celestial', 'crypt',
   'garnet', 'wick', 'moor', 'rust', 'thorn', 'ink', 'verdict', 'ash', 'storm',
+  'bazaar', 'canal', 'echo', 'gravel', 'hollow', 'pillar', 'sigil',
+  'daily.clerk', 'daily.auditor', 'daily.holding', 'daily.chamber', 'daily.tribunal',
+  'daily.arraignment', 'daily.magistrate', 'daily.salvage', 'daily.escrow', 'daily.bankruptcy',
 ];
 for (const id of COURT_PREVIEW_IDS) {
   addSpriteFromLora(`court.${id}`, (s) => drawCourtPreview(s, id), 0.92);

@@ -7,8 +7,8 @@ import { buildDailyExpedition } from '../src/shared/daily.ts';
 import { replayRun } from '../src/shared/runReplay.ts';
 import type { FamiliarId, RunSession, RunTrace } from '../src/shared/types.ts';
 import { claimRun } from '../src/server/services/settlement.ts';
-import { computeRewards, defaultProfile } from '../src/server/services/profile.ts';
-import { BALL_SKINS, COURT_SKINS, FAMILIARS, PADDLE_SKINS } from '../src/shared/items.ts';
+import { applyPurchase, canPurchase, computeRewards, defaultProfile } from '../src/server/services/profile.ts';
+import { BALL_SKINS, COURT_SKINS, FAMILIARS, PADDLE_SKINS, UPGRADES } from '../src/shared/items.ts';
 import { ACHIEVEMENTS } from '../src/shared/achievements.ts';
 
 const config = (equippedFamiliar: FamiliarId) => ({
@@ -35,13 +35,66 @@ test('familiar abilities produce visible run state', () => {
   const bramblet = new RunEngine(config('bramblet'));
   bramblet.activateFamiliar();
   assert.equal(bramblet.snapshot().hasShield, true);
+
+  const moonmote = new RunEngine(config('moonmote'));
+  moonmote.activateFamiliar();
+  assert.equal(moonmote.getRenderable().slowmoActive, true);
+
+  const ledgerbat = new RunEngine(config('ledgerbat'));
+  const coinsBefore = ledgerbat.snapshot().coins;
+  ledgerbat.activateFamiliar();
+  assert.ok(ledgerbat.snapshot().coins > coinsBefore);
+
+  const gavelkin = new RunEngine(config('gavelkin'));
+  gavelkin.activateFamiliar();
+  assert.equal(gavelkin.getRenderable().ai.h, 40);
+});
+
+test('every familiar has a unique ability', () => {
+  const abilityIds = Object.values(FAMILIARS).map((familiar) => familiar.abilityId);
+  assert.equal(abilityIds.length, 35);
+  assert.equal(new Set(abilityIds).size, 35);
 });
 
 test('expanded catalog exposes paginated variety', () => {
-  assert.equal(Object.keys(PADDLE_SKINS).length, 10);
-  assert.equal(Object.keys(BALL_SKINS).length, 9);
-  assert.equal(Object.keys(COURT_SKINS).length, 9);
-  assert.equal(Object.keys(FAMILIARS).length, 6);
+  assert.equal(Object.keys(PADDLE_SKINS).length, 25);
+  assert.equal(Object.keys(BALL_SKINS).length, 25);
+  assert.equal(Object.keys(COURT_SKINS).length, 25);
+  assert.equal(Object.keys(FAMILIARS).length, 35);
+  assert.equal(Object.values(FAMILIARS).filter((f) => f.price >= 0).length, 25);
+  assert.equal(UPGRADES.length, 6);
+  assert.equal(new Set(UPGRADES.map((upgrade) => upgrade.iconAssetKey)).size, 6);
+});
+
+test('rune purchases use catalog prices and persist levels', () => {
+  const profile = { ...defaultProfile('rune-buyer', 'Rune Buyer'), coins: 1_000 };
+  const purchase = canPurchase(profile, 'upgrade', 'paddleReach');
+  assert.deepEqual(purchase, { ok: true, price: 175 });
+  const upgraded = applyPurchase(profile, 'upgrade', 'paddleReach', purchase.price);
+  assert.equal(upgraded.coins, 825);
+  assert.equal(upgraded.upgrades.paddleReach, 1);
+});
+
+test('new runes change paddle reach, Rally Heat, and familiar cooldown', () => {
+  const engine = new RunEngine({
+    ...config('mossbit'),
+    upgrades: { paddleReach: 1, rallyHeat: 1, petCooldown: 1 },
+  });
+  engine.update(0, false);
+  assert.equal(engine.getRenderable().player.h, 84);
+
+  const player = engine.getRenderable().player;
+  Reflect.get(engine, 'hitPaddles').call(engine, {
+    x: player.x + player.w + 2,
+    y: player.y + player.h / 2,
+    vx: -10,
+    vy: 0,
+    r: 8,
+  });
+  assert.equal(engine.snapshot().rallyHeat, 1.2);
+
+  assert.equal(engine.activateFamiliar(), true);
+  assert.equal(engine.snapshot().petCooldown, 3.6);
 });
 
 test('power-ups apply their required effects', () => {
@@ -70,6 +123,8 @@ test('critter collection events distinguish hits from expiry', () => {
   assert.equal(collections.length, 1);
   assert.equal(collections[0]?.actor, pickup);
   assert.equal(collections[0]?.hostile, false);
+  assert.equal(collections[0]?.label, 'SHIELD');
+  assert.equal(collections[0]?.tone, 'buff');
   assert.deepEqual(engine.drainCritterCollections(), []);
 });
 
@@ -138,9 +193,11 @@ test('pixel atlas covers catalog actors and animation states', () => {
   const size = Reflect.get(Reflect.get(atlas, 'meta'), 'size');
   for (const paddle of Object.values(PADDLE_SKINS)) for (const state of ['idle', 'strike', 'recover', 'slow', 'ability']) assert.ok(Reflect.has(frames, `${paddle.assetKey}.${state}`));
   for (const ball of Object.values(BALL_SKINS)) assert.ok(Reflect.has(frames, ball.assetKey));
+  for (const court of Object.values(COURT_SKINS)) assert.ok(Reflect.has(frames, court.assetKey));
   for (const familiar of Object.values(FAMILIARS)) for (const state of ['idle', 'cheer', 'sad', 'active']) assert.ok(Reflect.has(frames, `${familiar.previewAssetKey}.${state}`));
   for (const achievement of ACHIEVEMENTS) assert.ok(Reflect.has(frames, achievement.iconAssetKey));
-  for (const key of ['ui.crest', 'ui.menu.standard', 'ui.menu.daily', 'ui.menu.shop', 'ui.menu.board', 'ui.menu.trophy', 'ui.coin', 'ui.category.paddle', 'ui.category.ball', 'ui.category.court', 'ui.category.familiar', 'ui.category.upgrade']) assert.ok(Reflect.has(frames, key));
+  for (const upgrade of UPGRADES) assert.ok(Reflect.has(frames, upgrade.iconAssetKey));
+  for (const key of ['ui.logo', 'ui.menu.standard', 'ui.menu.daily', 'ui.menu.shop', 'ui.menu.board', 'ui.menu.trophy', 'ui.coin', 'ui.category.paddle', 'ui.category.ball', 'ui.category.court', 'ui.category.familiar', 'ui.category.upgrade']) assert.ok(Reflect.has(frames, key));
   for (const key of ['paddle.ai.idle', 'effect.contact', 'effect.score', 'effect.damage', 'effect.heat']) assert.ok(Reflect.has(frames, key));
   for (const key of ['powerup.grow', 'powerup.multiball', 'powerup.slowmo', 'powerup.shield', 'powerup.heart', 'creature.ghost', 'creature.demon', 'creature.fairy', 'creature.blob']) for (const state of ['idle', 'happy', 'angry']) assert.ok(Reflect.has(frames, `${key}.${state}`));
   for (const value of Object.values(frames)) {
@@ -340,6 +397,7 @@ test('a completed daily run receives the configured completion reward', () => {
     gameOver: false,
     actsCleared: 3,
     reachedRound: 7,
+    bestWinStreakInRun: 4,
     score: 4_000,
     coinsEarned: 50,
     heatBonusCoins: 0,

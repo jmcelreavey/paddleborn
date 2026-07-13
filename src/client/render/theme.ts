@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { gameAudio } from '../audio';
 import { type BookLayout } from '../layout';
+import { hasMenuBackdropImage } from './menuBackdrop';
 import { addUiText, fitUiTextWidth, sharpenUiText } from './typography';
 
 export const UI = {
@@ -133,20 +134,21 @@ function addBackdropGlow(scene: Phaser.Scene, cx: number, cy: number, radius: nu
 }
 
 export function addBookSpread(scene: Phaser.Scene) {
-  addBackdropGlow(scene, 400, 250, 420, BOOK.leatherLight, 0.35);
+  const photo = hasMenuBackdropImage(scene);
+  if (!photo) addBackdropGlow(scene, 400, 250, 420, BOOK.leatherLight, 0.35);
   const g = scene.add.graphics().setDepth(-2);
-  g.fillStyle(0x000000, 0.45);
+  g.fillStyle(0x000000, photo ? 0.28 : 0.45);
   g.fillRoundedRect(30, 36, 752, 446, 18);
-  g.fillStyle(BOOK.leather, 1);
+  g.fillStyle(BOOK.leather, photo ? 0.68 : 1);
   g.fillRoundedRect(24, 30, 752, 446, 16);
-  g.lineStyle(2, 0x0a0608, 0.9);
+  g.lineStyle(2, 0x0a0608, photo ? 0.65 : 0.9);
   g.strokeRoundedRect(24, 30, 752, 446, 16);
-  g.fillStyle(BOOK.leatherLight, 0.95);
+  g.fillStyle(BOOK.leatherLight, photo ? 0.72 : 0.95);
   g.fillRoundedRect(34, 40, 732, 426, 12);
-  g.fillStyle(BOOK.parchmentDark, 1);
+  g.fillStyle(BOOK.parchmentDark, photo ? 0.82 : 1);
   g.fillRoundedRect(50, 52, 334, 400, 8);
   g.fillRoundedRect(406, 52, 334, 400, 8);
-  g.fillStyle(BOOK.parchmentLight, 0.92);
+  g.fillStyle(BOOK.parchmentLight, photo ? 0.78 : 0.92);
   g.fillRoundedRect(58, 60, 318, 384, 6);
   g.fillRoundedRect(414, 60, 318, 384, 6);
   g.fillGradientStyle(0xffffff, 0xe7d6b7, 0xffffff, 0xd8c5a4, 0.08, 0.16, 0.08, 0.18);
@@ -172,7 +174,10 @@ export function addBookSpread(scene: Phaser.Scene) {
 export function addBookPage(scene: Phaser.Scene, layout?: BookLayout) {
   const page = layout ?? { left: 138, top: 78, width: 524, height: 344, centerX: 400, centerY: 250, crestY: 98 };
   const { left, top, width, height, centerX, centerY } = page;
-  addBackdropGlow(scene, centerX, centerY, Math.max(width, height) * 0.55, BOOK.leatherLight, 0.28);
+  const photo = hasMenuBackdropImage(scene);
+  const portrait = scene.scale.height >= scene.scale.width;
+  if (photo && portrait) return undefined;
+  if (!photo) addBackdropGlow(scene, centerX, centerY, Math.max(width, height) * 0.55, BOOK.leatherLight, 0.28);
   const g = scene.add.graphics().setDepth(-2);
   g.fillStyle(0x000000, 0.4);
   g.fillRoundedRect(left + 4, top + 6, width, height, 14);
@@ -318,9 +323,10 @@ export function addBookItemSlot(scene: Phaser.Scene, x: number, y: number, onCli
 }
 
 export function addModernPanel(scene: Phaser.Scene, x: number, y: number, width: number, height: number, depth = -1) {
+  const photo = hasMenuBackdropImage(scene);
   const g = scene.add.graphics().setDepth(depth);
-  drawRoundedPanel(g, x + 4, y + 5, width, height, 14, 0x000000, 0.45);
-  drawRoundedPanel(g, x, y, width, height, 14, 0x16101c, 0.94);
+  drawRoundedPanel(g, x + 4, y + 5, width, height, 14, 0x000000, photo ? 0.32 : 0.45);
+  drawRoundedPanel(g, x, y, width, height, 14, 0x16101c, photo ? 0.8 : 0.94);
   drawRoundedStroke(g, x, y, width, height, 14, 0x5a4060, 2, 0.75);
   drawRoundedStroke(g, x, y, width - 8, height - 8, 12, 0x3d2e48, 1, 0.35);
   g.fillStyle(0xe8b830, 0.08);
@@ -353,11 +359,27 @@ export function addParchmentCard(scene: Phaser.Scene, x: number, y: number, widt
 }
 
 export function addCodexSurface(scene: Phaser.Scene, x: number, y: number, width: number, height: number, depth = -2) {
+  const photo = hasMenuBackdropImage(scene);
+  const portrait = scene.scale.height >= scene.scale.width;
+  if (photo && portrait) return undefined;
   const g = scene.add.graphics().setDepth(depth);
-  drawRoundedPanel(g, x + 5, y + 7, width, height, 16, 0x02050a, 0.56);
-  drawRoundedPanel(g, x, y, width, height, 16, 0x081118, 0.96);
+  drawRoundedPanel(g, x + 5, y + 7, width, height, 16, 0x02050a, photo ? 0.38 : 0.56);
+  drawRoundedPanel(g, x, y, width, height, 16, 0x081118, photo ? 0.72 : 0.96);
   drawRoundedStroke(g, x, y, width, height, 16, 0x294047, 2, 0.9);
   drawRoundedStroke(g, x, y, width - 10, height - 10, 13, 0x172a30, 1, 0.85);
+  return g;
+}
+
+/** Opaque column behind portrait menu blocks — keeps buttons readable on photo backdrops. */
+export function addMenuColumnSurface(scene: Phaser.Scene, x: number, y: number, width: number, height: number, depth = -1) {
+  const g = scene.add.graphics().setDepth(depth);
+  const radius = 14;
+  // Height is the full menu block; shadow bleed stays inside the passed bounds.
+  const shadowH = height + 6;
+  drawRoundedPanel(g, x + 3, y + 3, width, shadowH, radius, 0x02050a, 0.42);
+  drawRoundedPanel(g, x, y, width, height, radius, 0x081118, 0.9);
+  drawRoundedStroke(g, x, y, width, height, radius, 0x294047, 2, 0.88);
+  drawRoundedStroke(g, x, y, width - 8, height - 8, radius - 2, 0x172a30, 1, 0.55);
   return g;
 }
 
@@ -365,6 +387,14 @@ export function addDarkPanel(scene: Phaser.Scene, x: number, y: number, width: n
   const g = scene.add.graphics().setDepth(depth);
   drawRoundedPanel(g, x, y, width, height, 10, 0x101d25, 0.94);
   drawRoundedStroke(g, x, y, width, height, 10, 0x2a434a, 1.5, 0.9);
+  return g;
+}
+
+/** Subtle horizontal rule between sections inside a shared panel. */
+export function addPanelSectionDivider(scene: Phaser.Scene, centerX: number, y: number, width: number, depth = 2, inset = 12) {
+  const g = scene.add.graphics().setDepth(depth);
+  g.lineStyle(1, 0x294149, 0.65);
+  g.lineBetween(centerX - width / 2 + inset, y, centerX + width / 2 - inset, y);
   return g;
 }
 

@@ -52,15 +52,38 @@ export type FamiliarPerchLayout = {
   enemyY: number;
 };
 
+const PORTRAIT_PERCH_Y = 118;
+
+/** Compact touch strip — not the entire canvas below the 500px court. */
+export const RUN_PORTRAIT_CONTROL_BAND = 88;
+
 /** Bench familiars in the upper sidelines on every layout — clear of paddles and controls. */
-export function familiarPerchLayout(_v: Viewport): FamiliarPerchLayout {
-  return { playerX: 108, playerY: 118, enemyX: 692, enemyY: 118 };
+export function familiarPerchLayout(v: Viewport): FamiliarPerchLayout {
+  if (!v.portrait) {
+    return { playerX: 108, playerY: PORTRAIT_PERCH_Y, enemyX: 692, enemyY: PORTRAIT_PERCH_Y };
+  }
+  const scale = runCourtHeight(v) / GAME_HEIGHT;
+  return {
+    playerX: 108,
+    playerY: Math.round(PORTRAIT_PERCH_Y * scale),
+    enemyX: 692,
+    enemyY: Math.round(PORTRAIT_PERCH_Y * scale),
+  };
 }
 
 export function runControlBand(v: Viewport) {
-  const top = GAME_HEIGHT;
-  const height = Math.max(0, v.height - GAME_HEIGHT);
-  return { top, height, cy: top + height / 2, active: v.portrait && height > 40 };
+  if (!v.portrait) {
+    return { top: GAME_HEIGHT, height: 0, cy: GAME_HEIGHT, active: false };
+  }
+  const height = RUN_PORTRAIT_CONTROL_BAND;
+  const top = v.height - height;
+  return { top, height, cy: top + height / 2, active: true };
+}
+
+/** Portrait stretches the illustrated court; desktop keeps the 800×500 playfield. */
+export function runCourtHeight(v: Viewport): number {
+  if (!v.portrait) return GAME_HEIGHT;
+  return runControlBand(v).top;
 }
 
 export function isPortraitViewport(): boolean {

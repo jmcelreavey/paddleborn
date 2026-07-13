@@ -1,17 +1,22 @@
 import { Scene } from 'phaser';
 import * as Phaser from 'phaser';
 import { ARENA_RULES, CONTRACTS, ENEMY_ARCHETYPES } from '../../shared/daily';
-import { GAME_CENTER_X, GAME_HEIGHT, GAME_WIDTH, familiarPerchLayout, runControlBand, view, WEAPON_DISPLAY_PX } from '../layout';
+import { actBrief } from '../../shared/runSummary';
+import { GAME_CENTER_X, GAME_HEIGHT, GAME_WIDTH, familiarPerchLayout, runControlBand, runCourtHeight, view, WEAPON_DISPLAY_PX } from '../layout';
 import type { FamiliarPerchLayout } from '../layout';
 import { drawCourt, drawQuietCourtOverlay } from '../render/assets';
 import { RunHud } from '../render/runHud';
 import { addUiText } from '../render/typography';
-import { PIXEL, reducedMotion, sharpenSceneText, UI } from '../render/theme';
+import { PIXEL, reducedMotion, sharpenSceneText } from '../render/theme';
 import { gameState } from '../state';
 import type { ClientRunRuntime } from '../runRuntime';
 import type { CritterCollection, RunSnapshot } from '../../shared/RunEngine';
+import type { CreatureType, DailyActCard, PowerUpType } from '../../shared/types';
 import { gameAudio } from '../audio';
 import { kenneyFxKindFromFrame, playKenneyFx } from '../fx/kenneyFx';
+import { CritterFloatQueue, critterEffectFrame, critterFlashTint, critterFloatColor } from '../fx/critterHitFeedback';
+import { BallTrailManager } from '../fx/ballTrails';
+import { OrbEffectManager } from '../fx/orbEffects';
 
 const ENEMY_PET_KEY = 'familiar.cindlet';
 const FAMILIAR_SPRITE_LIFT = 22;
@@ -46,10 +51,17 @@ export class RunScene extends Scene {
   private weaponAnimating = false;
   private previousSnapshot: RunSnapshot | undefined;
   private sceneTransitioning = false;
+  private critterFloats = new CritterFloatQueue(this);
+  private orbEffects!: OrbEffectManager;
+  private ballTrails!: BallTrailManager;
   private upHeld = false;
   private downHeld = false;
   private controlLeft = 708;
   private courtTop = 0;
+  private courtScale = 1;
+  private courtPlayHeight = GAME_HEIGHT;
+  private lastAnnouncedAct = -1;
+  private actBanner?: Phaser.GameObjects.Container;
 
   constructor() {
     super('RunScene');
@@ -72,20 +84,24 @@ export class RunScene extends Scene {
     this.powerUpSprites.clear();
     this.creatureSprites.clear();
     gameAudio.setMode('run');
+    gameAudio.lockRunTheme(this.runtime.runId);
     const v = view(this);
     this.perchLayout = familiarPerchLayout(v);
     const band = runControlBand(v);
     this.courtTop = 0;
     const portraitControls = band.active;
+    this.courtPlayHeight = portraitControls ? runCourtHeight(v) : GAME_HEIGHT;
+    this.courtScale = this.courtPlayHeight / GAME_HEIGHT;
     this.controlLeft = portraitControls ? GAME_WIDTH : 708;
     if (portraitControls) {
-      this.add.rectangle(GAME_WIDTH / 2, band.cy, GAME_WIDTH, band.height, 0x17100b).setDepth(-2);
-      this.add.rectangle(GAME_WIDTH / 2, band.top + 2, GAME_WIDTH, 4, PIXEL.panel).setDepth(-1);
-      addUiText(this, GAME_CENTER_X, band.top + 18, 'CONTROLS', 'micro', { color: UI.muted, fontStyle: 'bold' }).setOrigin(0.5).setDepth(7);
+      this.add.rectangle(GAME_WIDTH / 2, band.cy, GAME_WIDTH, band.height, 0x17100b, 0.78).setDepth(6);
+      this.add.rectangle(GAME_WIDTH / 2, band.top + 1, GAME_WIDTH, 2, PIXEL.panel, 0.55).setDepth(7);
     }
     this.courtBackground = this.add.graphics().setDepth(-5);
-    drawCourt(this.courtBackground, this.runtime.engine.court, GAME_WIDTH, GAME_HEIGHT, this.perchLayout);
+    drawCourt(this.courtBackground, this.runtime.engine.court, GAME_WIDTH, this.courtPlayHeight, this.perchLayout);
     this.graphics = this.add.graphics();
+    this.orbEffects = new OrbEffectManager(this);
+    this.ballTrails = new BallTrailManager(this);
     this.add.rectangle(GAME_CENTER_X, portraitControls ? 38 : 34, portraitControls ? GAME_WIDTH - 24 : 620, portraitControls ? 58 : 52, PIXEL.panel, 0.82).setStrokeStyle(1, 0xe8b830, 0.36).setDepth(7);
     this.runHud = new RunHud(this, GAME_CENTER_X, portraitControls ? 18 : 16, { compact: portraitControls, depth: 8 });
     this.playerSprite = this.add.image(0, 0, 'game-atlas', `${this.runtime.engine.paddleSkin.assetKey}.idle`).setDepth(5).setDisplaySize(WEAPON_DISPLAY_PX, WEAPON_DISPLAY_PX);
@@ -107,12 +123,13 @@ export class RunScene extends Scene {
       align: 'center',
     }).setOrigin(0.5).setDepth(7);
     if (portraitControls) {
-      const buttonWidth = Math.min(118, (GAME_WIDTH - 48) / 3);
-      const buttonHeight = Math.min(72, band.height - 48);
-      const buttonFont = 15;
-      const gap = 12;
-      const rowY = band.cy + 8;
-      const startX = (GAME_WIDTH - (buttonWidth * 3 + gap * 2)) / 2 + buttonWidth / 2;
+      const padding = 8;
+      const gap = 10;
+      const buttonHeight = band.height - padding * 2;
+      const buttonWidth = Math.floor((GAME_WIDTH - padding * 2 - gap * 2) / 3);
+      const buttonFont = 16;
+      const rowY = band.cy;
+      const startX = padding + buttonWidth / 2;
       this.audioText = this.createTouchButton(startX, rowY, gameAudio.isMuted ? 'AUDIO' : 'MUTE', () => this.toggleAudio(), undefined, buttonWidth, buttonHeight, buttonFont);
       this.createTouchButton(startX + buttonWidth + gap, rowY, 'SLOW', () => this.setSlow(true), () => this.setSlow(false), buttonWidth, buttonHeight, buttonFont);
       this.createTouchButton(startX + (buttonWidth + gap) * 2, rowY, 'PET', () => this.activateFamiliar(), undefined, buttonWidth, buttonHeight, buttonFont);
@@ -132,13 +149,13 @@ export class RunScene extends Scene {
     this.input.mouse?.disableContextMenu();
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
       if (this.sceneTransitioning) return;
-      if (pointer.y < this.courtTop || pointer.y >= GAME_HEIGHT) return;
+      if (pointer.y < this.courtTop || pointer.y >= this.courtPlayHeight) return;
       if (pointer.x >= this.controlLeft) return;
-      if (!pointer.wasTouch || pointer.isDown) this.runtime.setPaddleTarget(pointer.y - this.courtTop);
+      if (!pointer.wasTouch || pointer.isDown) this.runtime.setPaddleTarget((pointer.y - this.courtTop) / this.courtScale);
     });
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
       if (this.sceneTransitioning) return;
-      if (pointer.y < this.courtTop || pointer.y >= GAME_HEIGHT) return;
+      if (pointer.y < this.courtTop || pointer.y >= this.courtPlayHeight) return;
       if (pointer.wasTouch || pointer.x >= this.controlLeft) return;
       if (pointer.button === 0) this.activateFamiliar();
       if (pointer.button === 2) this.setSlow(true);
@@ -157,7 +174,11 @@ export class RunScene extends Scene {
     this.input.keyboard?.on('keyup-S', () => { this.downHeld = false; });
     this.input.keyboard?.on('keydown-M', (event: KeyboardEvent) => { if (!event.repeat) this.toggleAudio(); });
     sharpenSceneText(this);
+    const openingAct = this.runtime.engine.currentAct;
+    if (openingAct) this.showActBrief(openingAct, this.runtime.engine.snapshot().actIndex);
     this.events.once('shutdown', () => {
+      this.orbEffects.destroy();
+      this.ballTrails.destroy();
       for (const event of ['pointermove', 'pointerdown', 'pointerup']) this.input.removeAllListeners(event);
       for (const event of ['keydown-UP', 'keyup-UP', 'keydown-W', 'keyup-W', 'keydown-DOWN', 'keyup-DOWN', 'keydown-S', 'keyup-S', 'keydown-M']) this.input.keyboard?.removeAllListeners(event);
     });
@@ -174,6 +195,9 @@ export class RunScene extends Scene {
     gameAudio.setIntensity(Math.max(snapshot.rallyHeatBand, Math.floor(snapshot.totalRoundsWon / 3), Math.min(5, Math.floor(peakBallSpeed / 2.5))));
     this.renderCourt();
     const act = this.runtime.engine.currentAct;
+    if (act && snapshot.actIndex !== this.lastAnnouncedAct) {
+      this.showActBrief(act, snapshot.actIndex);
+    }
     const expedition = act ? `ACT ${snapshot.actIndex + 1} · ${ARENA_RULES[act.arenaRule].name} vs ${ENEMY_ARCHETYPES[act.enemyArchetype].name} · ${CONTRACTS[act.contract].name}: ${this.contractProgress(act.contract, snapshot.powerupsCollected, snapshot.actDamageTaken, snapshot.actElapsedMs)}` : '';
     const nextHeat = snapshot.rallyHeat < 12 ? Math.min(12, (snapshot.rallyHeatBand + 1) * 3) : 12;
     this.runHud.update({
@@ -232,21 +256,25 @@ export class RunScene extends Scene {
 
   private contractProgress(contract: string, powerups: number, damaged: boolean, elapsedMs: number) {
     if (contract === 'relicHunter') return `${powerups}/3 relics`;
-    if (contract === 'survivor') return damaged ? 'damaged' : 'undamaged';
+    if (contract === 'survivor') return damaged ? 'bloodied' : 'unscathed';
     if (contract === 'speedClear') return `${Math.ceil(Math.max(0, 90_000 - elapsedMs) / 1000)}s left`;
-    return 'do not lose HP';
+    return 'one life only';
+  }
+
+  private toCourtY(y: number) {
+    return y * this.courtScale;
   }
 
   private renderCourt() {
     const renderable = this.runtime.engine.getRenderable();
     this.graphics.clear();
-    drawQuietCourtOverlay(this.graphics, renderable.court, GAME_WIDTH, GAME_HEIGHT, this.perchLayout);
+    drawQuietCourtOverlay(this.graphics, renderable.court, GAME_WIDTH, this.courtPlayHeight, this.perchLayout);
     this.graphics.lineStyle(4, PIXEL.ink, 1);
-    this.graphics.strokeRect(4, 4, GAME_WIDTH - 8, GAME_HEIGHT - 8);
+    this.graphics.strokeRect(4, 4, GAME_WIDTH - 8, this.courtPlayHeight - 8);
     this.drawDailyRule(renderable.dailyAct?.arenaRule, renderable.stormCountdown);
-    this.playerSprite.setPosition(Math.round(renderable.player.x + 28 + this.weaponKick), Math.round(renderable.player.y + renderable.player.h / 2)).setDisplaySize(WEAPON_DISPLAY_PX, WEAPON_DISPLAY_PX);
+    this.playerSprite.setPosition(Math.round(renderable.player.x + 28 + this.weaponKick), Math.round(this.toCourtY(renderable.player.y + renderable.player.h / 2))).setDisplaySize(WEAPON_DISPLAY_PX, WEAPON_DISPLAY_PX);
     if (!this.weaponAnimating) this.playerSprite.setFrame(this.loopFrame(`${this.runtime.engine.paddleSkin.assetKey}.idle`, 4, 140));
-    this.aiSprite.setPosition(Math.round(renderable.ai.x - 14), Math.round(renderable.ai.y + renderable.ai.h / 2)).setDisplaySize(WEAPON_DISPLAY_PX, WEAPON_DISPLAY_PX);
+    this.aiSprite.setPosition(Math.round(renderable.ai.x - 14), Math.round(this.toCourtY(renderable.ai.y + renderable.ai.h / 2))).setDisplaySize(WEAPON_DISPLAY_PX, WEAPON_DISPLAY_PX);
     if (!this.aiWeaponAnimating) this.aiSprite.setFrame(this.loopFrame('paddle.ai.idle', 4, 160));
     this.updateAiFamiliar(renderable.aiSkillPulse || renderable.aiFocusActive);
     if (renderable.aiSkillPulse) {
@@ -255,25 +283,25 @@ export class RunScene extends Scene {
     }
     if (renderable.aiShield) {
       this.graphics.lineStyle(2, 0xfacc15, 0.8);
-      this.graphics.strokeRect(renderable.ai.x - 4, renderable.ai.y - 4, renderable.ai.w + 8, renderable.ai.h + 8);
+      this.graphics.strokeRect(renderable.ai.x - 4, this.toCourtY(renderable.ai.y - 4), renderable.ai.w + 8, renderable.ai.h * this.courtScale + 8);
     }
     if (renderable.wardenWarning) {
       this.graphics.lineStyle(1, 0xfacc15, 0.55);
-      this.graphics.strokeCircle(renderable.ai.x + renderable.ai.w / 2, renderable.ai.y + renderable.ai.h / 2, 24);
+      this.graphics.strokeCircle(renderable.ai.x + renderable.ai.w / 2, this.toCourtY(renderable.ai.y + renderable.ai.h / 2), 24);
     }
     if (renderable.hexWarning) {
       this.graphics.lineStyle(1, 0xa78bfa, 0.5);
-      this.graphics.strokeCircle(renderable.ai.x + renderable.ai.w / 2, renderable.ai.y + renderable.ai.h / 2, 36);
+      this.graphics.strokeCircle(renderable.ai.x + renderable.ai.w / 2, this.toCourtY(renderable.ai.y + renderable.ai.h / 2), 36);
     }
     if (renderable.hexPulse) {
       this.graphics.lineStyle(2, 0xa78bfa, 0.8);
-      this.graphics.strokeCircle(renderable.ai.x + renderable.ai.w / 2, renderable.ai.y + renderable.ai.h / 2, 28);
+      this.graphics.strokeCircle(renderable.ai.x + renderable.ai.w / 2, this.toCourtY(renderable.ai.y + renderable.ai.h / 2), 28);
     }
     if (renderable.splitterWarning) {
       const ball = renderable.balls[0];
       if (ball) {
         this.graphics.lineStyle(1, 0xef4444, 0.7);
-        this.graphics.strokeCircle(ball.x, ball.y, ball.r + 10);
+        this.graphics.strokeCircle(ball.x, this.toCourtY(ball.y), ball.r + 10);
       }
     }
     for (const ball of renderable.balls) {
@@ -283,7 +311,7 @@ export class RunScene extends Scene {
       if (previousVx !== undefined && previousVx < 0 && ball.vx > 0 && nearPlayer) {
         const band = this.runtime.engine.snapshot().rallyHeatBand;
         this.playWeaponStrike(band, ball.x, ball.y);
-        gameAudio.hit(this.runtime.engine.paddleSkin.id, band);
+        gameAudio.hit(this.runtime.engine.paddleSkin.id, band, Math.hypot(ball.vx, ball.vy), this.runtime.engine.ballSkin.id);
         if (!reducedMotion()) this.cameras.main.shake(45 + band * 14, 0.0018 + band * 0.0012);
       }
       if (previousVx !== undefined && previousVx > 0 && ball.vx < 0 && nearAI) {
@@ -293,27 +321,30 @@ export class RunScene extends Scene {
       this.previousBallVx.set(ball, ball.vx);
     }
     this.syncSprites(renderable.balls, this.ballSprites, () => this.loopFrame(renderable.ballSkin.assetKey, 4, 120), 32);
+    this.ballTrails.update(this.time.now, renderable.balls, this.ballSprites, renderable.ballSkin);
     this.animateCollectedCritters(this.runtime.engine.drainCritterCollections());
     this.syncSprites(renderable.powerUps, this.powerUpSprites, (powerUp) => this.loopFrame(`powerup.${powerUp.type}.idle`, 2, 200), 48, true);
     this.syncSprites(renderable.creatures, this.creatureSprites, (creature) => this.loopFrame(`creature.${creature.type}.idle`, 2, 220), 52, true);
+    this.updateOrbEffects(renderable.powerUps, renderable.creatures);
     if (renderable.timePoolActive) {
       const x = renderable.player.x + renderable.player.w + 58;
-      const y = renderable.player.y + renderable.player.h / 2;
+      const y = this.toCourtY(renderable.player.y + renderable.player.h / 2);
       this.graphics.lineStyle(2, 0x34d399, 0.7);
       this.graphics.strokeCircle(x, y, 90);
     }
     if (renderable.slowmoActive) {
       this.graphics.fillStyle(0x3b82f6, 0.08);
-      this.graphics.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+      this.graphics.fillRect(0, 0, GAME_WIDTH, this.courtPlayHeight);
     }
     const aim = this.runtime.engine.getAimPreview();
     if (aim) {
       const x = renderable.player.x + renderable.player.w + 6;
       const length = 36;
+      const aimY = this.toCourtY(aim.y);
       const endX = x + Math.cos(aim.angle) * length;
-      const endY = aim.y + Math.sin(aim.angle) * length;
+      const endY = aimY + Math.sin(aim.angle) * length;
       this.graphics.lineStyle(2, Number.parseInt(renderable.paddleSkin.color.replace('#', '0x'), 16), 0.8);
-      this.graphics.lineBetween(x, aim.y, endX, endY);
+      this.graphics.lineBetween(x, aimY, endX, endY);
       this.graphics.lineBetween(endX, endY, endX - Math.cos(aim.angle - 0.4) * 8, endY - Math.sin(aim.angle - 0.4) * 8);
       this.graphics.lineBetween(endX, endY, endX - Math.cos(aim.angle + 0.4) * 8, endY - Math.sin(aim.angle + 0.4) * 8);
     }
@@ -341,6 +372,10 @@ export class RunScene extends Scene {
     this.familiarSprite.setPosition(this.perchLayout.playerX, Math.round(this.perchLayout.playerY - FAMILIAR_SPRITE_LIFT + oy - this.familiarHop)).setRotation(rot);
   }
 
+  private updateOrbEffects(powerUps: { type: PowerUpType }[], creatures: { type: CreatureType }[]) {
+    this.orbEffects.update(this.time.now, powerUps, creatures, this.powerUpSprites, this.creatureSprites);
+  }
+
   private syncSprites<T extends object & { x: number; y: number }>(actors: T[], sprites: Map<object, Phaser.GameObjects.Image>, frame: (actor: T) => string, size: number, roam = false) {
     const active = new Set<object>();
     for (const actor of actors) {
@@ -353,7 +388,7 @@ export class RunScene extends Scene {
       const phase = actor.y * 0.07;
       const roamX = roam ? Math.sin(this.time.now / 360 + phase) * 3 : 0;
       const roamY = roam ? Math.cos(this.time.now / 430 + phase) * 2 : 0;
-      sprite.setPosition(Math.round(actor.x + roamX), Math.round(actor.y + roamY));
+      sprite.setPosition(Math.round(actor.x + roamX), Math.round(this.toCourtY(actor.y) + roamY));
     }
     for (const [actor, sprite] of sprites) if (!active.has(actor)) { sprite.destroy(); sprites.delete(actor); }
   }
@@ -364,9 +399,15 @@ export class RunScene extends Scene {
       const sprite = sprites.get(collection.actor);
       if (!sprite) continue;
       sprites.delete(collection.actor);
+      this.orbEffects.remove(collection.actor);
       const forEnemy = collection.owner === 'ai';
+      const x = sprite.x;
+      const y = sprite.y;
       gameAudio.collectOrb(collection.kind, collection.type, collection.hostile || forEnemy);
       sprite.setFrame(`${collection.kind}.${collection.type}.${forEnemy || collection.hostile ? 'angry' : 'happy'}`).setDepth(7);
+      sprite.setTint(critterFlashTint(collection));
+      this.critterFloats.spawn(x, y, collection.label, critterFloatColor(collection));
+      this.playEffect(critterEffectFrame(collection), x, y, reducedMotion() ? 40 : 52);
       if (reducedMotion()) this.time.delayedCall(100, () => sprite.destroy());
       else this.tweens.add({ targets: sprite, y: sprite.y - 12, scale: 1.35, alpha: 0, duration: 260, onComplete: () => sprite.destroy() });
     }
@@ -380,6 +421,9 @@ export class RunScene extends Scene {
   private playSnapshotFeedback(snapshot: RunSnapshot) {
     const previous = this.previousSnapshot;
     if (!previous) return;
+    if (snapshot.gameOver && !previous.gameOver) {
+      if (!reducedMotion()) this.cameras.main.flash(140, 239, 68, 68, false);
+    }
     if (snapshot.points > previous.points) {
       gameAudio.score();
       this.playFamiliar('cheer');
@@ -394,8 +438,12 @@ export class RunScene extends Scene {
     if (snapshot.hp < previous.hp) {
       gameAudio.damage();
       this.playFamiliar('sad');
-      this.playEffect('effect.damage', 52, snapshot.hp * 40 + 80, 60);
+      this.playEffect('effect.damage', 52, this.toCourtY(snapshot.hp * 40 + 80), 60);
+      this.runHud.flashHearts('loss');
       if (!reducedMotion()) this.cameras.main.shake(70, 0.006);
+    }
+    if (snapshot.hp > previous.hp) {
+      this.runHud.flashHearts('gain');
     }
     if (previous.hasShield && !snapshot.hasShield && snapshot.hp === previous.hp) { gameAudio.shieldBreak(); this.playFamiliar('sad'); this.playEffect('effect.damage', 58, 250, 48); }
     if (snapshot.rallyHeatBand > previous.rallyHeatBand) {
@@ -407,6 +455,7 @@ export class RunScene extends Scene {
 
   // Reactive strike: impact frame lands on the same frame we detect the bounce (no wind-up lag).
   private playWeaponStrike(band: number, contactX: number, contactY: number) {
+    const y = this.toCourtY(contactY);
     const key = this.runtime.engine.paddleSkin.assetKey;
     const id = this.runtime.engine.paddleSkin.id;
     for (const timer of this.strikeTimers) timer.remove(false);
@@ -417,7 +466,7 @@ export class RunScene extends Scene {
     this.weaponAnimating = true;
     if (reducedMotion()) {
       this.playerSprite.setTint(0xffffff);
-      this.playEffect('effect.contact', contactX, contactY, 30 + band * 7);
+      this.playEffect('effect.contact', contactX, y, 30 + band * 7);
       this.strikeTimers.push(this.time.delayedCall(80, () => { this.playerSprite.clearTint(); this.weaponAnimating = false; }));
       return;
     }
@@ -426,8 +475,8 @@ export class RunScene extends Scene {
     const recoverFrames = [`${key}.recover`, `${key}.recover_1`, `${key}.recover_2`];
     this.playerSprite.setFrame(`${key}.strike_4`).setTint(0xffffff);
     this.time.delayedCall(50, () => this.playerSprite.clearTint());
-    this.playEffect('effect.contact', contactX, contactY, 30 + band * 7);
-    if (band >= 3) this.playEffect('effect.heat', contactX, contactY, 20 + band * 6);
+    this.playEffect('effect.contact', contactX, y, 30 + band * 7);
+    if (band >= 3) this.playEffect('effect.heat', contactX, y, 20 + band * 6);
     const px = this.playerSprite.x + 18;
     const py = this.playerSprite.y;
     if (!playKenneyFx(this, 'strike', px, py, 80)) this.playEffect('effect.contact', px, py, 36);
@@ -451,6 +500,7 @@ export class RunScene extends Scene {
   }
 
   private playAiStrike(contactX: number, contactY: number) {
+    const y = this.toCourtY(contactY);
     if (this.aiWeaponAnimating || this.time.now - this.lastAiStrikeAt < 140) return;
     this.lastAiStrikeAt = this.time.now;
     const key = 'paddle.ai';
@@ -460,14 +510,14 @@ export class RunScene extends Scene {
     this.aiWeaponAnimating = true;
     if (reducedMotion()) {
       this.aiSprite.setTint(0xffb4a4);
-      this.playEffect('effect.contact', contactX, contactY, 28);
+      this.playEffect('effect.contact', contactX, y, 28);
       this.aiStrikeTimers.push(this.time.delayedCall(80, () => { this.aiSprite.clearTint(); this.aiWeaponAnimating = false; }));
       return;
     }
     const frameMs = 34;
     this.aiSprite.setFrame(`${key}.strike_4`).setTint(0xffffff);
     this.time.delayedCall(50, () => this.aiSprite.clearTint());
-    this.playEffect('effect.contact', contactX, contactY, 28);
+    this.playEffect('effect.contact', contactX, y, 28);
     playKenneyFx(this, 'strike', this.aiSprite.x - 18, this.aiSprite.y, 72);
     this.aiSprite.setAngle(0);
     this.tweens.add({ targets: this.aiSprite, angle: -16, yoyo: true, duration: 80, ease: 'Sine.easeOut' });
@@ -547,26 +597,82 @@ export class RunScene extends Scene {
     this.tweens.add({ targets: effect, scale: size / 64 * 1.6, alpha: 0, duration: 180, onComplete: () => effect.destroy() });
   }
 
+  private showActBrief(act: DailyActCard, actIndex: number) {
+    this.lastAnnouncedAct = actIndex;
+    this.actBanner?.destroy(true);
+    const v = view(this);
+    const portrait = v.portrait;
+    const narrow = portrait || v.width <= 420;
+    const bannerY = portrait ? 98 : 88;
+    const wrap = narrow ? GAME_WIDTH - 36 : 560;
+    const panelH = narrow ? 96 : 64;
+    const overlay = this.add.container(GAME_CENTER_X, bannerY).setDepth(12);
+    const panel = this.add.rectangle(0, 0, wrap, panelH, PIXEL.panel, 0.92).setStrokeStyle(1, 0xe8b830, 0.5);
+    const heading = addUiText(this, 0, narrow ? -22 : -14, `ACT ${actIndex + 1}`, 'caption', {
+      color: PIXEL.gold,
+      fontStyle: 'bold',
+      ...(narrow ? { fontSize: '15px' } : {}),
+    }).setOrigin(0.5);
+    const body = addUiText(this, 0, narrow ? 14 : 8, actBrief(act, actIndex), narrow ? 'caption' : 'micro', {
+      color: PIXEL.cream,
+      align: 'center',
+      wordWrap: { width: wrap - 36 },
+      lineSpacing: narrow ? 5 : 2,
+      ...(narrow ? { fontSize: '13px' } : {}),
+    }).setOrigin(0.5);
+    overlay.add([panel, heading, body]);
+    this.actBanner = overlay;
+    if (reducedMotion()) {
+        this.time.delayedCall(2800, () => {
+          overlay.destroy(true);
+          if (this.actBanner === overlay) delete this.actBanner;
+        });
+      return;
+    }
+    overlay.setAlpha(0);
+    this.tweens.add({
+      targets: overlay,
+      alpha: 1,
+      duration: 180,
+      ease: 'Sine.Out',
+      onComplete: () => {
+        this.time.delayedCall(2600, () => {
+          this.tweens.add({
+            targets: overlay,
+            alpha: 0,
+            duration: 220,
+            onComplete: () => {
+              overlay.destroy(true);
+              if (this.actBanner === overlay) delete this.actBanner;
+            },
+          });
+        });
+      },
+    });
+    sharpenSceneText(this);
+  }
+
   private drawDailyRule(rule: string | undefined, stormCountdown: number) {
+    const y = (value: number) => this.toCourtY(value);
     if (rule === 'runeBumpers') {
       this.graphics.fillStyle(0xfbbf24, 0.85);
-      this.graphics.fillCircle(GAME_CENTER_X, 130, 16);
-      this.graphics.fillCircle(GAME_CENTER_X, 370, 16);
+      this.graphics.fillCircle(GAME_CENTER_X, y(130), 16);
+      this.graphics.fillCircle(GAME_CENTER_X, y(370), 16);
     }
     if (rule === 'warpGates') {
       this.graphics.lineStyle(3, 0xa78bfa, 0.85);
-      this.graphics.strokeCircle(280, 120, 18);
-      this.graphics.strokeCircle(520, 380, 18);
+      this.graphics.strokeCircle(280, y(120), 18);
+      this.graphics.strokeCircle(520, y(380), 18);
     }
     if (rule === 'gravityWell') {
       this.graphics.lineStyle(2, 0x67e8f9, 0.35);
-      this.graphics.strokeCircle(GAME_CENTER_X, GAME_HEIGHT / 2, 70);
+      this.graphics.strokeCircle(GAME_CENTER_X, y(GAME_HEIGHT / 2), 70);
     }
     if (rule === 'stormCourt') {
       this.graphics.lineStyle(2, 0x93c5fd, 0.65);
-      this.graphics.lineBetween(GAME_CENTER_X - 20, 60, GAME_CENTER_X + 10, 90);
+      this.graphics.lineBetween(GAME_CENTER_X - 20, y(60), GAME_CENTER_X + 10, y(90));
       this.graphics.lineStyle(1, 0x93c5fd, Math.max(0.2, 1 - stormCountdown / 4));
-      this.graphics.strokeCircle(GAME_CENTER_X, 78, 18);
+      this.graphics.strokeCircle(GAME_CENTER_X, y(78), 18);
     }
   }
 }

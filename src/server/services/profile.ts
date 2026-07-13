@@ -25,6 +25,8 @@ import {
   ALL_CONTRACTS,
   ALL_ENEMY_ARCHETYPES,
 } from '../../shared/achievements';
+import { isExclusiveInventoryId, resolveBallSkin, resolveCourtSkin, resolveFamiliar, resolvePaddleSkin } from '../../shared/dailyExclusives';
+import { GUEST_PROFILE_TTL_MS, isGuestUserId } from '../../shared/guest';
 
 const PROFILE_PREFIX = 'profile:';
 const RUN_PREFIX = 'run:';
@@ -87,6 +89,7 @@ export function defaultProfile(userId: string, username: string): PlayerProfile 
     lastDailyClearDate: null,
     totalRuns: 0,
     totalCoins: 0,
+    totalFamiliarAbilityUses: 0,
     achievements: [],
     dailyArenaClears: [],
     dailyEnemyClears: [],
@@ -106,6 +109,16 @@ export function parseProfile(raw: string | null | undefined, userId: string, use
 export function serializeProfile(profile: PlayerProfile): string {
   return JSON.stringify(profile);
 }
+
+export function guestProfileExpiration(): Date {
+  return new Date(Date.now() + GUEST_PROFILE_TTL_MS);
+}
+
+export function profileWriteOptions(userId: string): { expiration?: Date } {
+  return isGuestUserId(userId) ? { expiration: guestProfileExpiration() } : {};
+}
+
+export { isGuestUserId };
 
 export function createRunSession(
   runId: string,
@@ -209,7 +222,11 @@ export function updateDailyStreak(profile: PlayerProfile, utcDate: string): Play
   return { ...profile, dailyClearStreak: 1, lastDailyClearDate: utcDate };
 }
 
-export function evaluateAchievements(profile: PlayerProfile, result: ReplayedRunResult, session: RunSession): string[] {
+export function evaluateAchievements(
+  profile: PlayerProfile,
+  result?: ReplayedRunResult,
+  session?: RunSession,
+): string[] {
   const unlocked = new Set(profile.achievements);
   const newly: string[] = [];
 
@@ -220,49 +237,55 @@ export function evaluateAchievements(profile: PlayerProfile, result: ReplayedRun
     }
   };
 
-  if (result.reachedRound >= 1) grant('firstWin');
-  if (result.reachedRound >= 5) grant('round5');
-  if (result.reachedRound >= 10) grant('round10');
-  if (result.reachedRound >= 20) grant('round20');
+  if (result && session) {
+    if (result.reachedRound >= 1) grant('firstWin');
+    if (result.reachedRound >= 5) grant('round5');
+    if (result.reachedRound >= 10) grant('round10');
+    if (result.reachedRound >= 20) grant('round20');
+
+    if (result.counters.noDamageRounds > 0) grant('noDamage');
+    if (result.counters.multiballUses >= 5) grant('multiball5');
+    if (result.counters.creatureHits >= 10) grant('creature10');
+    if (result.counters.shieldBreaks >= 3) grant('shieldBreak3');
+
+    const wonRun = session.mode === 'daily' ? result.completed : result.reachedRound >= 3;
+    if (profile.equippedFamiliar === 'mossbit' && wonRun) grant('mossbitWin');
+    if (profile.equippedFamiliar === 'wispit' && wonRun) grant('wispitWin');
+    if (profile.equippedFamiliar === 'cindlet' && wonRun) grant('cindletWin');
+
+    if (session.mode === 'daily') {
+      if (result.completed) grant('dailyFirst');
+      if (result.completedContractActIndexes.some((index) => session.expedition?.acts[index]?.contract === 'glassCannon')) {
+        grant('glassHero');
+      }
+      if (result.completedContractActIndexes.some((index) => session.expedition?.acts[index]?.contract === 'speedClear')) {
+        grant('speedDemon');
+      }
+    }
+  }
+
   if (profile.coins >= 1000) grant('coinHoard');
 
   const maxedUpgrades = UPGRADES.every((upgrade) => (profile.upgrades[upgrade.id] ?? 0) >= upgrade.maxLevel);
   if (maxedUpgrades) grant('maxUpgrades');
 
-  if (result.counters.noDamageRounds > 0) grant('noDamage');
-  if (result.counters.multiballUses >= 5) grant('multiball5');
-  if (result.counters.creatureHits >= 10) grant('creature10');
-  if (result.counters.shieldBreaks >= 3) grant('shieldBreak3');
-  if (result.counters.familiarAbilityUses >= 20) grant('familiarUses20');
+  if (profile.totalFamiliarAbilityUses >= 20) grant('familiarUses20');
 
-  if (profile.equippedFamiliar === 'mossbit' && result.reachedRound >= 3) grant('mossbitWin');
-  if (profile.equippedFamiliar === 'wispit' && result.reachedRound >= 3) grant('wispitWin');
-  if (profile.equippedFamiliar === 'cindlet' && result.reachedRound >= 3) grant('cindletWin');
-
-  if (profile.ownedPaddles.length >= Object.keys(PADDLE_SKINS).length) grant('paddleCollection');
-  if (profile.ownedBalls.length >= Object.keys(BALL_SKINS).length) grant('ballCollection');
-  if (profile.ownedCourts.length >= Object.keys(COURT_SKINS).length) grant('courtCollection');
+  if (Object.keys(PADDLE_SKINS).every((id) => profile.ownedPaddles.includes(id))) grant('paddleCollection');
+  if (Object.keys(BALL_SKINS).every((id) => profile.ownedBalls.includes(id))) grant('ballCollection');
+  if (Object.keys(COURT_SKINS).every((id) => profile.ownedCourts.includes(id))) grant('courtCollection');
   if (
-    profile.ownedPaddles.length >= Object.keys(PADDLE_SKINS).length &&
-    profile.ownedBalls.length >= Object.keys(BALL_SKINS).length &&
-    profile.ownedCourts.length >= Object.keys(COURT_SKINS).length &&
-    profile.ownedFamiliars.length >= Object.keys(FAMILIARS).length
+    Object.keys(PADDLE_SKINS).every((id) => profile.ownedPaddles.includes(id)) &&
+    Object.keys(BALL_SKINS).every((id) => profile.ownedBalls.includes(id)) &&
+    Object.keys(COURT_SKINS).every((id) => profile.ownedCourts.includes(id)) &&
+    Object.keys(FAMILIARS).every((id) => profile.ownedFamiliars.includes(id as never))
   ) {
     grant('fullInventory');
   }
 
-  if (session.mode === 'daily') {
-    if (result.completed) grant('dailyFirst');
-    if (profile.dailyArenaClears.length >= ALL_ARENA_RULES.length) grant('arenaMaster');
-    if (profile.dailyEnemyClears.length >= ALL_ENEMY_ARCHETYPES.length) grant('enemyMaster');
-    if (profile.dailyContractClears.length >= ALL_CONTRACTS.length) grant('contractSpecialist');
-    if (result.completedContractActIndexes.some((index) => session.expedition?.acts[index]?.contract === 'glassCannon')) {
-      grant('glassHero');
-    }
-    if (result.completedContractActIndexes.some((index) => session.expedition?.acts[index]?.contract === 'speedClear')) {
-      grant('speedDemon');
-    }
-  }
+  if (profile.dailyArenaClears.length >= ALL_ARENA_RULES.length) grant('arenaMaster');
+  if (profile.dailyEnemyClears.length >= ALL_ENEMY_ARCHETYPES.length) grant('enemyMaster');
+  if (profile.dailyContractClears.length >= ALL_CONTRACTS.length) grant('contractSpecialist');
 
   if (profile.dailyClearStreak >= 2) grant('dailyStreak2');
   if (profile.dailyClearStreak >= 3) grant('dailyStreak3');
@@ -277,6 +300,9 @@ export function evaluateAchievements(profile: PlayerProfile, result: ReplayedRun
 }
 
 export function canPurchase(profile: PlayerProfile, itemType: PurchaseItemType, itemId: string): { ok: boolean; price: number; message?: string } {
+  if (isExclusiveInventoryId(itemId)) {
+    return { ok: false, price: 0, message: 'Daily exclusive — clear the curse to claim' };
+  }
   if (itemType === 'upgrade') {
     const level = profile.upgrades[itemId] ?? 0;
     const def = UPGRADES.find((u) => u.id === itemId);
@@ -299,13 +325,13 @@ export type PurchaseItemType = 'paddle' | 'ball' | 'court' | 'familiar' | 'upgra
 function itemCatalog(itemType: PurchaseItemType, itemId: string) {
   switch (itemType) {
     case 'paddle':
-      return PADDLE_SKINS[itemId];
+      return PADDLE_SKINS[itemId] ?? resolvePaddleSkin(itemId);
     case 'ball':
-      return BALL_SKINS[itemId];
+      return BALL_SKINS[itemId] ?? resolveBallSkin(itemId);
     case 'court':
-      return COURT_SKINS[itemId];
+      return COURT_SKINS[itemId] ?? resolveCourtSkin(itemId);
     case 'familiar':
-      return FAMILIARS[itemId as keyof typeof FAMILIARS];
+      return FAMILIARS[itemId as keyof typeof FAMILIARS] ?? resolveFamiliar(itemId);
     default:
       return undefined;
   }

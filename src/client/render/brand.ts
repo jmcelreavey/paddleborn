@@ -3,6 +3,23 @@ import { addUiText } from './typography';
 import { UI } from './theme';
 
 export const LOGO_FONT = '"Cinzel", "Palatino Linotype", "Book Antiqua", Georgia, serif';
+export const LOGO_FRAME = 'ui.logo';
+export const LOGO_MARK_SIZE = 40;
+
+function addLogoMark(scene: Phaser.Scene, markSize: number) {
+  if (scene.textures.exists('game-atlas') && scene.textures.get('game-atlas').has(LOGO_FRAME)) {
+    return scene.add.image(0, 0, 'game-atlas', LOGO_FRAME).setDisplaySize(markSize, markSize).setOrigin(0, 0.5);
+  }
+  // Fallback when atlas is missing — simple gold paddle glyph.
+  const g = scene.add.graphics();
+  const s = markSize;
+  g.fillStyle(0xc0821c, 1);
+  g.fillRect(s * 0.42, s * 0.08, s * 0.16, s * 0.72);
+  g.fillTriangle(s * 0.42, s * 0.08, s * 0.5, 0, s * 0.58, s * 0.08);
+  g.fillStyle(0xf4b52c, 1);
+  g.fillRect(s * 0.36, s * 0.72, s * 0.28, s * 0.1);
+  return g;
+}
 
 type LogoOpts = {
   scale?: number;
@@ -18,9 +35,9 @@ export function addPaddlebornLogo(
 ) {
   const scale = opts.scale ?? 1;
   const depth = opts.depth ?? 4;
-  const crestSize = Math.round(34 * scale);
-  const crest = scene.add.image(0, 0, 'game-atlas', 'ui.crest').setDisplaySize(crestSize, crestSize);
-  const textX = crestSize / 2 + 10 * scale;
+  const markSize = Math.round(LOGO_MARK_SIZE * scale);
+  const textX = markSize + Math.round(8 * scale);
+  const mark = addLogoMark(scene, markSize);
   const glow = addUiText(scene, textX, -1, 'Paddleborn', 'title', {
     fontFamily: LOGO_FONT,
     color: '#fff8c8',
@@ -41,9 +58,9 @@ export function addPaddlebornLogo(
     stroke: '#6b4a12',
     strokeThickness: 2,
   }).setOrigin(0, 0.5);
-  const parts: Phaser.GameObjects.GameObject[] = [crest, glow, shadow, title];
+  const parts: Phaser.GameObjects.GameObject[] = [mark, glow, shadow, title];
   if (opts.showTagline) {
-    parts.push(addUiText(scene, textX, 16 * scale, 'Roguelite Pong in the pit', 'micro', {
+    parts.push(addUiText(scene, textX, 16 * scale, 'Roguelite pong. No refunds.', 'micro', {
       color: UI.muted,
       fontStyle: 'italic',
     }).setOrigin(0, 0));
@@ -65,9 +82,44 @@ export function addMenuHeaderRule(scene: Phaser.Scene, x: number, y: number, wid
   return g;
 }
 
+export const COIN_FRAME = 'ui.coin';
+export const COIN_ICON_SIZE = 20;
+
+type CoinLabelOpts = {
+  suffix?: string;
+  size?: number;
+  textRole?: 'caption' | 'heading' | 'micro';
+  align?: 'left' | 'center' | 'right';
+  depth?: number;
+};
+
+export function addCoinLabel(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  amount: number | string,
+  opts: CoinLabelOpts = {},
+) {
+  const size = opts.size ?? COIN_ICON_SIZE;
+  const textRole = opts.textRole ?? 'caption';
+  const suffix = opts.suffix ?? '';
+  const align = opts.align ?? 'left';
+  const depth = opts.depth ?? 3;
+  const label = suffix ? `${amount} ${suffix}` : String(amount);
+  const coin = scene.add.image(0, 0, 'game-atlas', COIN_FRAME).setDisplaySize(size, size);
+  const text = addUiText(scene, 0, 0, label, textRole, { color: UI.goldSoft }).setOrigin(0, 0.5);
+  const gap = 5;
+  const totalW = size + gap + text.width;
+  const left = align === 'right' ? -totalW : align === 'center' ? -totalW / 2 : 0;
+  coin.setPosition(left + size / 2, 0);
+  text.setPosition(left + size + gap, 0);
+  return scene.add.container(x, y, [coin, text]).setDepth(depth);
+}
+
 type PlayerStatus = {
   username: string;
   coins: number;
+  isGuest?: boolean;
 };
 
 type PlayerStatusOpts = {
@@ -84,12 +136,13 @@ export function addPlayerStatus(
 ) {
   const align = opts.align ?? 'center';
   const depth = opts.depth ?? 3;
-  const username = addUiText(scene, 0, 0, profile.username, 'caption', { color: UI.muted }).setOrigin(0, 0.5);
-  const coin = scene.add.image(0, 0, 'game-atlas', 'ui.coin').setDisplaySize(22, 22);
+  const displayName = profile.isGuest ? 'Guest' : profile.username;
+  const username = addUiText(scene, 0, 0, displayName, 'caption', { color: profile.isGuest ? UI.goldSoft : UI.muted }).setOrigin(0, 0.5);
+  const coinSize = COIN_ICON_SIZE;
+  const coin = scene.add.image(0, 0, 'game-atlas', COIN_FRAME).setDisplaySize(coinSize, coinSize);
   const coins = addUiText(scene, 0, 0, String(profile.coins), 'heading', { color: UI.goldSoft }).setOrigin(0, 0.5);
   const usernameGap = 12;
-  const coinGap = 6;
-  const coinSize = 22;
+  const coinGap = 5;
   const totalW = username.width + usernameGap + coinSize + coinGap + coins.width;
   const left = align === 'right' ? -totalW : align === 'center' ? -totalW / 2 : 0;
   username.setPosition(left, 0);

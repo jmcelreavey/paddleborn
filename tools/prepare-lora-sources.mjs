@@ -52,18 +52,77 @@ let synced = 0;
 synced += syncDir('achievements');
 synced += syncDir('atlas_ui');
 synced += syncDir('daily_arena');
+synced += syncDir('balls');
+synced += syncDir('orbs');
+synced += syncDir('courts');
+synced += syncDir('daily_exclusive', (name) => name.replace(/\.png$/, ''));
+synced += syncDir('familiars', (name) => name.replace(/\.png$/, ''));
 
-const crestOut = new URL('ui_crest.png', LORA_DIR);
-const crestGen = new URL('atlas_ui/ui_crest.png', PB_OUT);
-if (existsSync(crestGen)) {
-  copyFileSync(crestGen, crestOut);
-  synced += 1;
-} else if (existsSync(EMBLEM)) {
-  const raw = PNG.sync.read(readFileSync(EMBLEM));
-  writePng(crestOut, downscaleNearest(raw));
+/** Map LoRA output filenames → game-atlas frame keys (dots → underscores). */
+function atlasAlias(srcKey, destKey) {
+  const src = new URL(`${srcKey}.png`, LORA_DIR);
+  const dest = new URL(`${destKey}.png`, LORA_DIR);
+  if (!existsSync(src) || existsSync(dest)) return 0;
+  copyFileSync(src, dest);
+  return 1;
+}
+
+function ensureBobFrame(baseKey) {
+  const base = new URL(`${baseKey}.png`, LORA_DIR);
+  const bob = new URL(`${baseKey}_1.png`, LORA_DIR);
+  if (!existsSync(base) || existsSync(bob)) return 0;
+  copyFileSync(base, bob);
+  return 1;
+}
+
+for (const file of readdirSync(LORA_DIR)) {
+  if (!file.endsWith('.png')) continue;
+  const stem = file.replace(/\.png$/, '');
+  if (stem.startsWith('paddle_daily_') && !stem.endsWith('_idle')) {
+    synced += atlasAlias(stem, `${stem}_idle`);
+  }
+  if (stem.startsWith('familiar_daily_') && !stem.endsWith('_idle')) {
+    synced += atlasAlias(stem, `${stem}_idle`);
+  }
+  if (stem.startsWith('familiar_') && !stem.startsWith('familiar_daily_') && !stem.endsWith('_idle')) {
+    synced += atlasAlias(stem, `${stem}_idle`);
+  }
+  if (stem.startsWith('ball_') && !stem.endsWith('_1') && !stem.includes('_idle')) {
+    synced += ensureBobFrame(stem);
+  }
+}
+
+const CLIENT_EMBLEM = new URL('src/client/emblem.png', ROOT);
+
+function prepareEmblemSlot(frameName, outName) {
+  const out = new URL(`${outName}.png`, LORA_DIR);
+  const gen = new URL(`atlas_ui/${outName}.png`, PB_OUT);
+  if (existsSync(gen)) {
+    copyFileSync(gen, out);
+    return true;
+  }
+  if (existsSync(EMBLEM)) {
+    const raw = PNG.sync.read(readFileSync(EMBLEM));
+    writePng(out, downscaleNearest(raw));
+    return true;
+  }
+  return false;
+}
+
+if (prepareEmblemSlot('ui.crest', 'ui_crest')) {
   console.log('prepared ui_crest from brand emblem cutout');
   synced += 1;
 }
+if (prepareEmblemSlot('ui.logo', 'ui_logo')) {
+  console.log('prepared ui_logo from brand emblem cutout');
+  synced += 1;
+}
 
-  console.log(`prepare-lora-sources: ${synced} atlas sources synced`);
-  if (existsSync(crestOut)) console.log('  ui_crest ready');
+if (existsSync(EMBLEM)) {
+  copyFileSync(EMBLEM, CLIENT_EMBLEM);
+  console.log('synced src/client/emblem.png');
+}
+
+console.log(`prepare-lora-sources: ${synced} atlas sources synced`);
+if (existsSync(new URL('ui_crest.png', LORA_DIR))) console.log('  ui_crest ready');
+if (existsSync(new URL('ui_logo.png', LORA_DIR))) console.log('  ui_logo ready');

@@ -1,5 +1,6 @@
 import type { EquipResponse, InitResponse, LeaderboardResponse, PurchaseResponse, StartRunResponse, SubmitRunResponse } from '../shared/api';
 import type { EquipRequest, PurchaseRequest, StartRunRequest, SubmitRunRequest } from '../shared/api';
+import { guestRequestHeaders } from './guestSession';
 
 async function parseJson<T>(response: Response): Promise<T> {
   if (!response.ok) {
@@ -9,13 +10,21 @@ async function parseJson<T>(response: Response): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+function apiFetch(input: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  for (const [key, value] of Object.entries(guestRequestHeaders())) {
+    headers.set(key, value);
+  }
+  return fetch(input, { ...init, headers });
+}
+
 export async function apiInit(): Promise<InitResponse> {
-  const response = await fetch('/api/init');
+  const response = await apiFetch('/api/init');
   return parseJson<InitResponse>(response);
 }
 
 export async function apiStartRun(body: StartRunRequest): Promise<StartRunResponse> {
-  const response = await fetch('/api/run/start', {
+  const response = await apiFetch('/api/run/start', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -24,7 +33,7 @@ export async function apiStartRun(body: StartRunRequest): Promise<StartRunRespon
 }
 
 export async function apiSubmitRun(body: SubmitRunRequest): Promise<SubmitRunResponse> {
-  const response = await fetch('/api/run/submit', {
+  const response = await apiFetch('/api/run/submit', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -33,7 +42,7 @@ export async function apiSubmitRun(body: SubmitRunRequest): Promise<SubmitRunRes
 }
 
 export async function apiPurchase(body: PurchaseRequest): Promise<PurchaseResponse> {
-  const response = await fetch('/api/shop/purchase', {
+  const response = await apiFetch('/api/shop/purchase', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -42,7 +51,7 @@ export async function apiPurchase(body: PurchaseRequest): Promise<PurchaseRespon
 }
 
 export async function apiEquip(body: EquipRequest): Promise<EquipResponse> {
-  const response = await fetch('/api/shop/equip', {
+  const response = await apiFetch('/api/shop/equip', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -52,6 +61,6 @@ export async function apiEquip(body: EquipRequest): Promise<EquipResponse> {
 
 export async function apiLeaderboard(date?: string): Promise<LeaderboardResponse> {
   const path = date ? `/api/leaderboard/${date}` : '/api/leaderboard';
-  const response = await fetch(path);
+  const response = await apiFetch(path);
   return parseJson<LeaderboardResponse>(response);
 }

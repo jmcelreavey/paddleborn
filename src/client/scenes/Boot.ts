@@ -25,7 +25,7 @@ export class Boot extends Scene {
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to initialize';
       const { cx, cy } = view(this);
-      addUiText(this, cx, cy, `Login required\n${message}`, 'heading', { color: '#ffffff', align: 'center' }).setOrigin(0.5);
+      addUiText(this, cx, cy, `Unable to start\n${message}`, 'heading', { color: '#ffffff', align: 'center' }).setOrigin(0.5);
       sharpenSceneText(this);
     }
   }

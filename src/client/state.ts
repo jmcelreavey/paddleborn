@@ -9,12 +9,14 @@ export interface GameBootData {
 export const gameState: {
   boot: GameBootData | null;
   profile: PlayerProfile | null;
+  isGuest: boolean;
   activeRunId: string | null;
   activeRun: ClientRunRuntime | null;
   runStartedAt: number;
 } = {
   boot: null,
   profile: null,
+  isGuest: false,
   activeRunId: null,
   activeRun: null,
   runStartedAt: 0,
@@ -23,6 +25,7 @@ export const gameState: {
 export function setBootData(init: InitResponse) {
   gameState.boot = { init };
   gameState.profile = init.profile;
+  gameState.isGuest = init.isGuest;
 }
 
 export function updateProfile(profile: PlayerProfile) {

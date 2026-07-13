@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { COIN_FRAME } from './brand';
 import { addUiText } from './typography';
 import { PIXEL, UI } from './theme';
 
@@ -22,7 +23,7 @@ type RunHudOpts = {
 const HEART_FRAME_FULL = 'powerup.heart.happy';
 const HEART_FRAME_EMPTY = 'powerup.heart.idle';
 const SHIELD_FRAME = 'powerup.shield.idle';
-const COIN_FRAME = 'ui.coin';
+const COIN_GAP = 5;
 
 export class RunHud {
   private readonly scene: Phaser.Scene;
@@ -43,7 +44,7 @@ export class RunHud {
     this.scene = scene;
     this.compact = opts.compact ?? false;
     const depth = opts.depth ?? 8;
-    const icon = this.compact ? 15 : 17;
+    const icon = this.compact ? 16 : 18;
     const heartGap = this.compact ? 2 : 3;
 
     this.heartRow = scene.add.container(0, 0);
@@ -108,12 +109,23 @@ export class RunHud {
     this.scene.time.delayedCall(120, () => this.heatText.clearTint());
   }
 
+  flashHearts(kind: 'gain' | 'loss' = 'gain') {
+    const tint = kind === 'gain' ? 0x6ee7b7 : 0xf87171;
+    for (const heart of this.hearts) {
+      if (heart.alpha < 0.5) continue;
+      heart.setTint(tint);
+    }
+    this.scene.time.delayedCall(160, () => {
+      for (const heart of this.hearts) heart.clearTint();
+    });
+  }
+
   destroy() {
     this.root.destroy(true);
   }
 
   private syncHearts(maxHp: number, hp: number) {
-    const icon = this.compact ? 15 : 17;
+    const icon = this.compact ? 16 : 18;
     const gap = this.compact ? 2 : 3;
     if (this.hearts.length !== maxHp) this.layoutHearts(maxHp, gap, icon);
     for (let index = 0; index < this.hearts.length; index += 1) {
@@ -146,12 +158,12 @@ export class RunHud {
   private layoutRow() {
     const gap = this.compact ? 12 : 16;
     const sectionGap = this.compact ? 18 : 22;
-    const icon = this.compact ? 15 : 17;
+    const icon = this.compact ? 16 : 18;
     const heatBarW = this.compact ? 40 : 48;
 
     const heartBounds = this.heartRow.getBounds();
     const heartW = heartBounds.width || icon;
-    const coinW = icon + 4 + this.coinText.width;
+    const coinW = icon + COIN_GAP + this.coinText.width;
     const shieldW = icon;
     const roundW = this.roundText.width;
     const streakW = this.streakText.width;
@@ -163,7 +175,7 @@ export class RunHud {
     x += heartW + sectionGap;
 
     this.coinIcon.setPosition(x + icon / 2, 0);
-    this.coinText.setPosition(x + icon + 4, 0);
+    this.coinText.setPosition(x + icon + COIN_GAP, 0);
     x += coinW + gap;
 
     this.shieldIcon.setPosition(x + shieldW / 2, 0);

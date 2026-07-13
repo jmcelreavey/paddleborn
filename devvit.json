@@ -29,8 +29,8 @@
   "menu": {
     "items": [
       {
-        "label": "Create a new post",
-        "description": "Start a new Paddleborn game post for your community",
+        "label": "Create playtest post",
+        "description": "Spin up a fresh Paddleborn post with today's curse title (replaces stale template posts)",
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/post-create"

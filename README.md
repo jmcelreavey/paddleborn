@@ -18,7 +18,7 @@ Progress (coins, inventory, achievements, streaks) is saved to your Reddit accou
 
 1. Install Paddleborn on your subreddit from the Reddit Developer Platform.
 2. On first install, the app can create an initial playable post automatically.
-3. To add more posts later, open the subreddit menu (⋯) and choose **Create a new post**.
+3. To add more posts later, open the subreddit menu (⋯) and choose **Create playtest post**. Older scaffold posts may still show a `<% name %>` title — create a fresh post instead of editing the stale one.
 4. Share the post in your community. Players open it inline and tap **Play Paddleborn** to expand into the full game.
 
 Paddleborn is designed as a dedicated game for one community (for example, `r/paddleborn`), not as a general moderation utility.
@@ -43,6 +43,19 @@ npm run build      # build client + server bundles
 npm run deploy     # type-check, lint, and upload a new version
 npm run launch     # deploy and submit for Reddit review
 ```
+
+### LoRA asset queue
+
+Batch generation runs in `~/Developer/emberfall-lora`. To queue remaining groups after any in-flight SD job:
+
+```bash
+cd ~/Developer/emberfall-lora
+nohup ./run_paddleborn_queue.sh > paddleborn_queue.log 2>&1 &
+echo $! > paddleborn_queue.pid
+tail -f paddleborn_queue.log
+```
+
+When the queue finishes install, it runs `npm run assets:prepare-lora`, `assets:build`, and `check-assets` here — LoRA PNGs in `tools/lora-sources/` replace procedural atlas frames on rebuild. See `emberfall-lora/PADDLEBORN_LORA_BATCH.md` for group list and timing.
 
 ## Credits
 

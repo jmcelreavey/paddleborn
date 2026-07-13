@@ -3,7 +3,7 @@ import type Phaser from 'phaser';
 import { ACHIEVEMENTS, type AchievementDef } from '../../shared/achievements';
 import { gameState } from '../state';
 import { applyMenuCamera, bookLayout, type BookLayout, view } from '../layout';
-import { addUiText, fitUiTextWidth } from '../render/typography';
+import { addUiText, fitUiTextWidth, uiScale } from '../render/typography';
 import { addMenuBackdrop } from '../render/menuBackdrop';
 import { addBookButton, addBookPage, addBookSpread, BOOK, sharpenSceneText, UI } from '../render/theme';
 import { gameAudio } from '../audio';
@@ -30,13 +30,15 @@ export class TrophyScene extends Scene {
       if (this.sys.isActive()) this.render();
     };
     this.scale.on('resize', handleResize);
-    this.events.once('shutdown', () => this.scale.off('resize', handleResize));
+    this.events.once('shutdown', () => {
+      this.scale.off('resize', handleResize);
+    });
+    gameAudio.setMode('menu', { continue: true });
     this.render();
   }
 
   private render() {
     this.tweens.killAll();
-    gameAudio.setMode('menu');
     for (const child of [...this.children.list]) child.destroy();
 
     const profile = gameState.profile;
@@ -56,6 +58,13 @@ export class TrophyScene extends Scene {
   private renderDesktopVault(unlocked: Set<string>) {
     addUiText(this, DESKTOP_LEFT_PAGE_CX, DESKTOP_TITLE_Y, 'RELIC', 'title', { color: BOOK.ink }).setOrigin(0.5).setDepth(3);
     addUiText(this, DESKTOP_RIGHT_PAGE_CX, DESKTOP_TITLE_Y, 'VAULT', 'title', { color: BOOK.ink }).setOrigin(0.5).setDepth(3);
+    if (unlocked.size === 0) {
+      addUiText(this, 400, 108, 'Shelves empty. Tap a dim relic to read what the pit demands.', 'micro', {
+        color: UI.inkMuted,
+        align: 'center',
+        wordWrap: { width: 520 },
+      }).setOrigin(0.5).setDepth(3);
+    }
     const splitAt = Math.ceil(ACHIEVEMENTS.length / 2);
     this.renderAchievementGrid(
       ACHIEVEMENTS.slice(0, splitAt),
@@ -80,37 +89,105 @@ export class TrophyScene extends Scene {
     addBookButton(this, 400, 428, 'CLOSE THE BOOK', () => this.scene.start('HomeScene'), 220, 40);
   }
 
-  private renderPortraitVault(layout: BookLayout, unlocked: Set<string>) {
-    const cols = 4;
-    const iconSize = 36;
-    const rowHeight = iconSize + 28;
-    const colGap = (layout.width - 56) / cols;
-    const gridTop = layout.top + 58;
-    const closeY = layout.top + layout.height - 28;
-    const navY = closeY - 46;
-    const gridBottom = navY - 18;
-    const rowsPerPage = Math.max(3, Math.floor((gridBottom - gridTop) / rowHeight));
-    const itemsPerPage = rowsPerPage * cols;
-    const pageCount = Math.max(1, Math.ceil(ACHIEVEMENTS.length / itemsPerPage));
-    this.vaultPage = Math.min(this.vaultPage, pageCount - 1);
-    const pageItems = ACHIEVEMENTS.slice(this.vaultPage * itemsPerPage, this.vaultPage * itemsPerPage + itemsPerPage);
+  private portraitVaultMetrics(layout: BookLayout, pageCount: number) {
+    const scale = uiScale();
+    const cols = layout.width < 520 ? 2 : 3;
+    const sidePad = 40;
+    const gridSpan = layout.width - sidePad * 2;
+    const colGap = cols <= 1 ? gridSpan : gridSpan / (cols - 1);
+    const iconSize = Math.round(Math.min(52, Math.max(42, layout.height * 0.038)) * Math.min(scale, 1.12));
+    const rowHeight = iconSize + Math.round(34 * scale);
+    const titleBlock = 52;
+    const closeBtnH = 40;
+    const bottomMargin = 36;
+    const navBlock = 52;
+    const sectionGap = 16;
+    const reservedTop = 20;
+    const reservedBottom = bottomMargin + closeBtnH + sectionGap;
+    const reservedNav = pageCount > 1 ? navBlock + sectionGap : 0;
+    const rowsPerPage = Math.max(2, Math.floor((layout.height - reservedTop - titleBlock - reservedBottom - reservedNav) / rowHeight));
+    return {
+      cols,
+      colGap,
+      iconSize,
+      rowHeight,
+      labelWidth: Math.max(72, (cols <= 1 ? gridSpan : colGap) - 12),
+      titleBlock,
+      closeBtnH,
+      bottomMargin,
+      navBlock,
+      sectionGap,
+      reservedTop,
+      rowsPerPage,
+      itemsPerPage: rowsPerPage * cols,
+    };
+  }
 
-    addUiText(this, layout.centerX, layout.top + 24, 'RELIC VAULT', 'title', { color: BOOK.ink }).setOrigin(0.5).setDepth(3);
-    this.renderAchievementGrid(pageItems, layout.centerX, gridTop, cols, colGap, rowHeight, iconSize, unlocked);
+  private renderPortraitVault(layout: BookLayout, unlocked: Set<string>) {
+    let metrics = this.portraitVaultMetrics(layout, 1);
+    let pageCount = Math.max(1, Math.ceil(ACHIEVEMENTS.length / metrics.itemsPerPage));
+    if (pageCount > 1) metrics = this.portraitVaultMetrics(layout, pageCount);
+    pageCount = Math.max(1, Math.ceil(ACHIEVEMENTS.length / metrics.itemsPerPage));
+    this.vaultPage = Math.min(this.vaultPage, pageCount - 1);
+    const pageItems = ACHIEVEMENTS.slice(this.vaultPage * metrics.itemsPerPage, this.vaultPage * metrics.itemsPerPage + metrics.itemsPerPage);
+
+    const pageRows = Math.ceil(pageItems.length / metrics.cols);
+    const gridHeight = pageRows * metrics.rowHeight;
+    const navHeight = pageCount > 1 ? metrics.sectionGap + metrics.navBlock : 0;
+    const contentHeight = metrics.titleBlock + gridHeight + navHeight + metrics.sectionGap + metrics.closeBtnH + metrics.bottomMargin;
+    const contentTop = layout.top + Math.max(metrics.reservedTop, (layout.height - contentHeight) / 2);
+    const titleY = contentTop + 22;
+    const gridTop = contentTop + metrics.titleBlock;
+    const navY = gridTop + gridHeight + metrics.sectionGap + metrics.navBlock / 2;
+    const closeY = contentTop + contentHeight - metrics.bottomMargin - metrics.closeBtnH / 2;
+
+    addUiText(this, layout.centerX, titleY, 'RELIC VAULT', 'title', { color: BOOK.ink }).setOrigin(0.5).setDepth(3);
+    if (unlocked.size === 0) {
+      addUiText(this, layout.centerX, titleY + 28, 'Shelves empty. Tap a dim relic to read what the pit demands.', 'micro', {
+        color: UI.inkMuted,
+        align: 'center',
+        wordWrap: { width: layout.width - 72 },
+      }).setOrigin(0.5, 0).setDepth(3);
+    }
+    this.renderAchievementGrid(
+      pageItems,
+      layout.centerX,
+      gridTop,
+      metrics.cols,
+      metrics.colGap,
+      metrics.rowHeight,
+      metrics.iconSize,
+      unlocked,
+      metrics.labelWidth,
+      10,
+    );
 
     if (pageCount > 1) {
       addBookButton(this, layout.centerX - 96, navY, 'Prev', () => {
         this.vaultPage = Math.max(0, this.vaultPage - 1);
         this.render();
-      }, 88, 34, this.vaultPage === 0);
+      }, 88, 36, this.vaultPage === 0);
       addUiText(this, layout.centerX, navY, `${this.vaultPage + 1}/${pageCount}`, 'caption', { color: UI.inkMuted }).setOrigin(0.5).setDepth(3);
       addBookButton(this, layout.centerX + 96, navY, 'Next', () => {
         this.vaultPage = Math.min(pageCount - 1, this.vaultPage + 1);
         this.render();
-      }, 88, 34, this.vaultPage >= pageCount - 1);
+      }, 88, 36, this.vaultPage >= pageCount - 1);
     }
 
-    addBookButton(this, layout.centerX, closeY, 'CLOSE THE BOOK', () => this.scene.start('HomeScene'), Math.min(220, layout.width - 80), 36);
+    addBookButton(
+      this,
+      layout.centerX,
+      closeY,
+      'CLOSE THE BOOK',
+      () => this.scene.start('HomeScene'),
+      Math.min(240, layout.width - 96),
+      metrics.closeBtnH,
+    );
+
+    const closeSealX = layout.left + layout.width - 28;
+    const closeSealY = layout.top + 24;
+    const closeHit = this.add.circle(closeSealX, closeSealY, 32, 0xffffff, 0.001).setInteractive({ useHandCursor: true }).setDepth(4);
+    closeHit.on('pointerdown', () => this.scene.start('HomeScene'));
   }
 
   private renderAchievementGrid(
@@ -122,13 +199,16 @@ export class TrophyScene extends Scene {
     rowGap: number,
     iconSize: number,
     unlocked: Set<string>,
+    labelWidth = colGap - 10,
+    categoryGap = 0,
   ) {
     const gridLeft = pageCenterX - ((cols - 1) * colGap) / 2;
-    const labelWidth = colGap - 10;
     let col = 0;
     let x = gridLeft;
     let y = topY;
+    let prevCategory: AchievementDef['category'] | null = null;
     for (const achievement of achievements) {
+      if (categoryGap > 0 && col === 0 && prevCategory && achievement.category !== prevCategory) y += categoryGap;
       const complete = unlocked.has(achievement.id);
       const icon = this.add.image(x, y, 'game-atlas', achievement.iconAssetKey).setDepth(3).setInteractive({ useHandCursor: true });
       this.bindAchievementIcon(icon, iconSize, () => this.showAchievement(achievement, complete));
@@ -140,6 +220,7 @@ export class TrophyScene extends Scene {
         }),
         labelWidth,
       ).setOrigin(0.5, 0).setDepth(3);
+      prevCategory = achievement.category;
       col += 1;
       if (col >= cols) {
         col = 0;

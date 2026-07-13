@@ -18,6 +18,8 @@ import type {
   SubmitRunResponse,
 } from '../../shared/api';
 import { buildDailyExpedition } from '../../shared/daily';
+import { buildDailyExclusiveSnapshot, tryGrantDailyExclusive } from '../../shared/dailyExclusives';
+import { GUEST_ID_HEADER, isValidGuestId } from '../../shared/guest';
 import { utcDateString } from '../../shared/rng';
 import { replayRun } from '../../shared/runReplay';
 import type { LeaderboardEntry, PlayerProfile } from '../../shared/types';
@@ -34,6 +36,7 @@ import {
   parseProfile,
   parseRun,
   profileKey,
+  profileWriteOptions,
   runKey,
   runClaimKey,
   runSettlementKey,
@@ -48,6 +51,12 @@ import { claimRun } from '../services/settlement';
 
 export const api = new Hono();
 
+type PlayerAuth = {
+  userId: string;
+  username: string;
+  isGuest: boolean;
+};
+
 function error(c: Context, message: string, status: 400 | 401 | 403 | 404 | 409 | 500 = 400) {
   return c.json<ApiError>({ status: 'error', message }, status);
 }
@@ -61,18 +70,44 @@ function isSubmitRunRequest(value: unknown): value is SubmitRunRequest {
   return typeof value.runId === 'string' && typeof value.rulesetVersion === 'string' && typeof value.trace.version === 'number' && typeof value.trace.ticks === 'number' && Array.isArray(value.trace.events);
 }
 
-async function requireUser(c: Context) {
+async function resolvePlayer(c: Context): Promise<PlayerAuth | { error: ReturnType<typeof error> }> {
   const username = await reddit.getCurrentUsername();
-  if (!username) {
-    return { error: error(c, 'Login required', 401) };
+  if (username) {
+    return { userId: username, username, isGuest: false };
   }
-  const userId = username;
-  return { username, userId };
+  const guestId = c.req.header(GUEST_ID_HEADER)?.trim();
+  if (guestId && isValidGuestId(guestId)) {
+    return { userId: `guest:${guestId}`, username: 'Guest', isGuest: true };
+  }
+  return { error: error(c, 'Sign in or refresh to play as guest', 401) };
+}
+
+async function resolveOptionalPlayer(c: Context): Promise<PlayerAuth | null> {
+  const username = await reddit.getCurrentUsername();
+  if (username) {
+    return { userId: username, username, isGuest: false };
+  }
+  const guestId = c.req.header(GUEST_ID_HEADER)?.trim();
+  if (guestId && isValidGuestId(guestId)) {
+    return { userId: `guest:${guestId}`, username: 'Guest', isGuest: true };
+  }
+  return null;
+}
+
+function requireRegisteredPlayer(auth: PlayerAuth, c: Context) {
+  if (auth.isGuest) {
+    return error(c, 'Sign in to save progress', 403);
+  }
+  return null;
 }
 
 async function loadProfile(userId: string, username: string) {
   const raw = await redis.get(profileKey(userId));
   return parseProfile(raw, userId, username);
+}
+
+async function saveProfile(profile: PlayerProfile) {
+  await redis.set(profileKey(profile.userId), serializeProfile(profile), profileWriteOptions(profile.userId));
 }
 
 type ProfileMutation = { profile: PlayerProfile } | { error: string };
@@ -88,7 +123,7 @@ async function mutateProfile(userId: string, username: string, mutate: (profile:
       return outcome;
     }
     await tx.multi();
-    await tx.set(key, serializeProfile(outcome.profile));
+    await tx.set(key, serializeProfile(outcome.profile), profileWriteOptions(userId));
     const committed = await tx.exec();
     if (committed.length >= 1) return outcome;
   }
@@ -107,33 +142,37 @@ async function playerLeaderboardStanding(username: string, utcDate: string) {
 }
 
 api.get('/init', async (c) => {
-  const auth = await requireUser(c);
+  const auth = await resolvePlayer(c);
   if ('error' in auth) return auth.error;
-  const { userId, username } = auth;
+  const { userId, username, isGuest } = auth;
   const utcDate = utcDateString();
   const profile = await loadProfile(userId, username);
   if (!(await redis.get(profileKey(userId)))) {
-    await redis.set(profileKey(userId), serializeProfile(profile));
+    await saveProfile(profile);
   }
-  const dailyLeaderboard = await playerLeaderboardStanding(username, utcDate);
+  const dailyLeaderboard = isGuest
+    ? { rank: null, score: null }
+    : await playerLeaderboardStanding(username, utcDate);
   return c.json<InitResponse>({
     type: 'init',
     profile,
     daily: buildDailyExpedition(utcDate),
     utcDate,
+    isGuest,
     dailyLeaderboard,
+    dailyExclusive: buildDailyExclusiveSnapshot(profile, utcDate),
   });
 });
 
 api.get('/profile', async (c) => {
-  const auth = await requireUser(c);
+  const auth = await resolvePlayer(c);
   if ('error' in auth) return auth.error;
   const profile = await loadProfile(auth.userId, auth.username);
   return c.json<ProfileResponse>({ type: 'profile', profile });
 });
 
 api.post('/run/start', async (c) => {
-  const auth = await requireUser(c);
+  const auth = await resolvePlayer(c);
   if ('error' in auth) return auth.error;
   const body = (await c.req.json()) as StartRunRequest;
   const profile = await loadProfile(auth.userId, auth.username);
@@ -161,7 +200,7 @@ api.post('/run/start', async (c) => {
 });
 
 api.post('/run/submit', async (c) => {
-  const auth = await requireUser(c);
+  const auth = await resolvePlayer(c);
   if ('error' in auth) return auth.error;
   const payload: unknown = await c.req.json().catch(() => null);
   if (!isSubmitRunRequest(payload)) return error(c, 'Invalid run submission');
@@ -204,17 +243,24 @@ api.post('/run/submit', async (c) => {
       const hadFirstClear = Boolean(await redis.get(firstKey));
       const previousBest = Number((await redis.get(bestKey)) ?? '0');
       const rewards = computeRewards(profile, session, replay.result, utcDate, hadFirstClear, previousBest);
+      let exclusiveGranted: ReturnType<typeof tryGrantDailyExclusive>['granted'] = null;
       let nextProfile = {
         ...profile,
         coins: profile.coins + rewards.totalAwarded,
         totalCoins: profile.totalCoins + rewards.totalAwarded,
         totalRuns: profile.totalRuns + 1,
         bestRound: Math.max(profile.bestRound, replay.result.reachedRound),
-        bestWinStreak: Math.max(profile.bestWinStreak, replay.result.reachedRound),
+        bestWinStreak: Math.max(profile.bestWinStreak, replay.result.bestWinStreakInRun),
+        totalFamiliarAbilityUses: profile.totalFamiliarAbilityUses + replay.result.counters.familiarAbilityUses,
       };
 
       if (session.mode === 'daily') {
         if (replay.result.completed) nextProfile = updateDailyStreak(nextProfile, utcDate);
+        if (replay.result.completed && !auth.isGuest) {
+          const grant = tryGrantDailyExclusive(nextProfile, utcDate, true);
+          nextProfile = grant.profile;
+          exclusiveGranted = grant.granted;
+        }
         for (const act of session.expedition?.acts.slice(0, replay.result.actsCleared) ?? []) {
           if (!nextProfile.dailyArenaClears.includes(act.arenaRule)) nextProfile.dailyArenaClears = [...nextProfile.dailyArenaClears, act.arenaRule];
           if (!nextProfile.dailyEnemyClears.includes(act.enemyArchetype)) nextProfile.dailyEnemyClears = [...nextProfile.dailyEnemyClears, act.enemyArchetype];
@@ -240,12 +286,15 @@ api.post('/run/submit', async (c) => {
             return contract ? [contract] : [];
           }),
           personalBest: replay.result.score > previousBest,
+          exclusiveGranted: exclusiveGranted
+            ? { id: exclusiveGranted.id, kind: exclusiveGranted.kind, name: exclusiveGranted.name }
+            : null,
         } : null,
       };
       await tx.multi();
       let queuedCommands = 2;
-      await tx.set(profileStorageKey, serializeProfile(nextProfile));
-      if (session.mode === 'daily') {
+      await tx.set(profileStorageKey, serializeProfile(nextProfile), profileWriteOptions(auth.userId));
+      if (session.mode === 'daily' && !auth.isGuest) {
         if (!hadFirstClear && replay.result.completed) {
           await tx.set(firstKey, '1', { expiration: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000) });
           queuedCommands += 1;
@@ -272,21 +321,27 @@ api.post('/run/submit', async (c) => {
 });
 
 api.post('/shop/purchase', async (c) => {
-  const auth = await requireUser(c);
+  const auth = await resolvePlayer(c);
   if ('error' in auth) return auth.error;
+  const guestError = requireRegisteredPlayer(auth, c);
+  if (guestError) return guestError;
   const body = (await c.req.json()) as PurchaseRequest;
   const outcome = await mutateProfile(auth.userId, auth.username, (profile) => {
     const check = canPurchase(profile, body.itemType, body.itemId);
     if (!check.ok) return { error: check.message ?? 'Purchase rejected' };
-    return { profile: applyPurchase(profile, body.itemType, body.itemId, check.price) };
+    const nextProfile = applyPurchase(profile, body.itemType, body.itemId, check.price);
+    evaluateAchievements(nextProfile);
+    return { profile: nextProfile };
   });
   if ('error' in outcome) return error(c, outcome.error);
   return c.json<PurchaseResponse>({ type: 'purchase', profile: outcome.profile });
 });
 
 api.post('/shop/equip', async (c) => {
-  const auth = await requireUser(c);
+  const auth = await resolvePlayer(c);
   if ('error' in auth) return auth.error;
+  const guestError = requireRegisteredPlayer(auth, c);
+  if (guestError) return guestError;
   const body = (await c.req.json()) as EquipRequest;
   const outcome = await mutateProfile(auth.userId, auth.username, (profile) => {
     const nextProfile = applyEquip(profile, body.itemType, body.itemId);
@@ -296,15 +351,15 @@ api.post('/shop/equip', async (c) => {
   return c.json<EquipResponse>({ type: 'equip', profile: outcome.profile });
 });
 
-async function respondLeaderboard(c: Context, username: string, utcDate: string) {
+async function respondLeaderboard(c: Context, username: string | null, utcDate: string) {
   const raw = await redis.zRange(leaderboardKey(utcDate), 0, LEADERBOARD_LIMIT - 1, { by: 'rank', reverse: true });
   const entries: LeaderboardEntry[] = raw.map((row, index) => ({
     username: row.member,
     score: row.score,
     rank: index + 1,
   }));
-  const playerRow = await redis.zRank(leaderboardKey(utcDate), username);
-  const playerScore = playerRow === null ? null : (await redis.zScore(leaderboardKey(utcDate), username)) ?? null;
+  const playerRow = username ? await redis.zRank(leaderboardKey(utcDate), username) : null;
+  const playerScore = playerRow === null || playerRow === undefined ? null : (await redis.zScore(leaderboardKey(utcDate), username!)) ?? null;
   const playerRank = playerRow === undefined || playerRow === null ? null : await redis.zCard(leaderboardKey(utcDate)) - playerRow;
   return c.json<LeaderboardResponse>({
     type: 'leaderboard',
@@ -316,13 +371,11 @@ async function respondLeaderboard(c: Context, username: string, utcDate: string)
 }
 
 api.get('/leaderboard', async (c) => {
-  const auth = await requireUser(c);
-  if ('error' in auth) return auth.error;
-  return respondLeaderboard(c, auth.username, utcDateString());
+  const auth = await resolveOptionalPlayer(c);
+  return respondLeaderboard(c, auth && !auth.isGuest ? auth.username : null, utcDateString());
 });
 
 api.get('/leaderboard/:date', async (c) => {
-  const auth = await requireUser(c);
-  if ('error' in auth) return auth.error;
-  return respondLeaderboard(c, auth.username, c.req.param('date') || utcDateString());
+  const auth = await resolveOptionalPlayer(c);
+  return respondLeaderboard(c, auth && !auth.isGuest ? auth.username : null, c.req.param('date') || utcDateString());
 });

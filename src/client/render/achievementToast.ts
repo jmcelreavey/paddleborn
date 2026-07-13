@@ -40,7 +40,7 @@ function createToast(scene: Phaser.Scene, achievementId: string): Phaser.GameObj
   const padX = 12;
   const padY = 10;
   const textX = padX + iconSize + 10;
-  const label = addUiText(scene, 0, -10, 'ACHIEVEMENT UNLOCKED', 'micro', {
+  const label = addUiText(scene, 0, -10, 'LEDGER REMEMBERS', 'micro', {
     color: UI.muted,
     fontStyle: 'bold',
   }).setOrigin(0, 0.5);
@@ -68,8 +68,13 @@ function createToast(scene: Phaser.Scene, achievementId: string): Phaser.GameObj
     .image(left + padX + iconSize / 2, 0, 'game-atlas', achievement.iconAssetKey)
     .setDisplaySize(iconSize, iconSize);
 
+  const toastX = (() => {
+    const width = scene.scale?.width ?? GAME_WIDTH;
+    return width - MARGIN_X;
+  })();
+
   return scene.add
-    .container(GAME_WIDTH - MARGIN_X, MARGIN_Y, [bg, icon, label, name])
+    .container(toastX, MARGIN_Y, [bg, icon, label, name])
     .setDepth(TOAST_DEPTH);
 }
 
@@ -110,12 +115,13 @@ function showNext(scene: Phaser.Scene) {
   sharpenSceneText(scene);
 
   if (!reducedMotion()) {
+    const targetX = toast.x;
     toast.setAlpha(0);
     toast.x += 28;
     scene.tweens.add({
       targets: toast,
       alpha: 1,
-      x: GAME_WIDTH - MARGIN_X,
+      x: targetX,
       duration: 220,
       ease: 'Back.Out',
     });

@@ -1,3 +1,4 @@
+import type { DailyExclusiveKind, DailyExclusiveId, DailyExclusiveSnapshot } from './dailyExclusives';
 import type {
   ContractId,
   DailyExpedition,
@@ -9,6 +10,8 @@ import type {
   RunSubmission,
 } from './types';
 
+export type { DailyExclusiveSnapshot };
+
 export type ApiError = {
   status: 'error';
   message: string;
@@ -19,10 +22,12 @@ export type InitResponse = {
   profile: PlayerProfile;
   daily: DailyExpedition;
   utcDate: string;
+  isGuest: boolean;
   dailyLeaderboard: {
     rank: number | null;
     score: number | null;
   };
+  dailyExclusive: DailyExclusiveSnapshot;
 };
 
 export type ProfileResponse = {
@@ -47,6 +52,11 @@ export type SubmitRunResponse = {
     contractsCompleted: number;
     completedContracts: ContractId[];
     personalBest: boolean;
+    exclusiveGranted: {
+      id: DailyExclusiveId;
+      kind: DailyExclusiveKind;
+      name: string;
+    } | null;
   } | null;
 };
 

@@ -168,8 +168,8 @@ export class HomeScene extends Scene {
   }
 
   private readonly desktopMenuBottom = 471;
-  private readonly desktopBountyPreview = 48;
-  private readonly portraitBountyPreview = 52;
+  private readonly desktopBountyPreview = 72;
+  private readonly portraitBountyPreview = 72;
   private readonly portraitSectionGap = 16;
 
   private unifiedCardChrome(portrait: boolean) {
@@ -188,14 +188,15 @@ export class HomeScene extends Scene {
     const previewSize = this.desktopBountyPreview;
     const rightColumnTop = 108;
     const maxTodayH = this.desktopMenuBottom - 12 - rightColumnTop - this.desktopRightColumnFooterReserved();
+    const bountyCaption = this.todayBountyCaption(profile);
     const fullLines = this.todayPanelLineDefs(profile, act, false, false);
-    const fullH = this.measureTodayPanelHeight(panelW, fullLines, false, previewSize, undefined, true);
+    const fullH = this.measureTodayPanelHeight(panelW, fullLines, false, previewSize, undefined, true, bountyCaption);
     if (fullH <= maxTodayH) {
-      return { lines: fullLines, panelH: fullH, previewSize };
+      return { lines: fullLines, panelH: fullH, previewSize, bountyCaption };
     }
     const tightLines = this.todayPanelLineDefs(profile, act, false, true);
-    const tightH = this.measureTodayPanelHeight(panelW, tightLines, false, previewSize, undefined, true);
-    return { lines: tightLines, panelH: Math.min(tightH, maxTodayH), previewSize };
+    const tightH = this.measureTodayPanelHeight(panelW, tightLines, false, previewSize, undefined, true, bountyCaption);
+    return { lines: tightLines, panelH: Math.min(tightH, maxTodayH), previewSize, bountyCaption };
   }
 
   private renderMenu(profile: PlayerProfile) {
@@ -268,14 +269,15 @@ export class HomeScene extends Scene {
 
   private portraitTodayPanelPlan(profile: PlayerProfile, act: DailyActCard, panelW: number, maxTodayH: number) {
     const previewSize = this.portraitBountyPreview;
+    const bountyCaption = this.todayBountyCaption(profile);
     const fullLines = this.todayPanelLineDefs(profile, act, true, false);
-    const fullH = this.measureTodayPanelHeight(panelW, fullLines, true, previewSize, 0, true);
+    const fullH = this.measureTodayPanelHeight(panelW, fullLines, true, previewSize, 0, true, bountyCaption);
     if (fullH <= maxTodayH) {
-      return { lines: fullLines, panelH: fullH, previewSize };
+      return { lines: fullLines, panelH: fullH, previewSize, bountyCaption };
     }
     const tightLines = this.todayPanelLineDefs(profile, act, true, true);
-    const tightH = this.measureTodayPanelHeight(panelW, tightLines, true, previewSize, 0, true);
-    return { lines: tightLines, panelH: Math.min(tightH, maxTodayH), previewSize };
+    const tightH = this.measureTodayPanelHeight(panelW, tightLines, true, previewSize, 0, true, bountyCaption);
+    return { lines: tightLines, panelH: Math.min(tightH, maxTodayH), previewSize, bountyCaption };
   }
 
   private portraitMenuBlockHeight(
@@ -304,6 +306,20 @@ export class HomeScene extends Scene {
     };
   }
 
+  private todayBountyCaption(
+    profile: PlayerProfile,
+  ): { text: string; role: 'caption' | 'micro'; color: string } {
+    const utcDate = gameState.boot?.init.utcDate ?? '';
+    const exclusive = gameState.boot?.init.dailyExclusive ?? buildTodayExclusiveFallback(profile, utcDate);
+    return {
+      text: exclusive.owned
+        ? `Bounty secured: ${exclusive.name}`
+        : `Today's bounty: ${exclusive.name}`,
+      role: 'caption',
+      color: exclusive.owned ? UI.success : UI.goldSoft,
+    };
+  }
+
   private todayPanelLineDefs(
     profile: PlayerProfile,
     act: DailyActCard,
@@ -317,6 +333,7 @@ export class HomeScene extends Scene {
     const countdown = formatRotationCountdown(exclusive.secondsUntilRotation);
     const enemyContract = `${ENEMY_ARCHETYPES[act.enemyArchetype].name} / ${CONTRACTS[act.contract].name}`;
     const arenaRole = compact || tight ? 'caption' : 'heading';
+    // Curse block first; bounty caption sits under the preview (see stackTodayPanel).
     const lines: Array<{ text: string; role: 'caption' | 'heading' | 'micro'; color: string }> = [
       { text: "Today's curse", role: 'caption', color: UI.goldSoft },
       { text: ARENA_RULES[act.arenaRule].name, role: arenaRole, color: UI.cream },
@@ -324,31 +341,12 @@ export class HomeScene extends Scene {
       { text: streak.label, role: 'micro', color: streak.clearedToday ? UI.success : UI.goldSoft },
       { text: dailyLeaderboardStatus(standing?.rank ?? null, standing?.score ?? null), role: 'micro', color: UI.muted },
     ];
-    if (compact) {
-      lines.push({
-        text: exclusive.owned ? 'Bounty secured' : "Today's bounty",
-        role: 'micro',
-        color: exclusive.owned ? UI.success : UI.goldSoft,
-      });
-      lines.push({ text: exclusive.name, role: 'micro', color: exclusive.owned ? UI.success : UI.goldSoft });
-      if (!exclusive.owned) {
-        lines.push({ text: 'Clear today\'s curse to unlock', role: 'micro', color: UI.accentSoft });
-      }
-      lines.push({ text: `Rotates in ${countdown}`, role: 'micro', color: UI.muted });
-    } else if (tight) {
-      const bountyLabel = exclusive.owned
-        ? `Bounty secured: ${exclusive.name}`
-        : `Today's bounty: ${exclusive.name}`;
-      lines.push({ text: bountyLabel, role: 'micro', color: exclusive.owned ? UI.success : UI.goldSoft });
+    if (compact || tight) {
       if (!exclusive.owned) {
         lines.push({ text: 'Clear today\'s curse to unlock', role: 'micro', color: UI.accentSoft });
       }
       lines.push({ text: `Rotates in ${countdown}`, role: 'micro', color: UI.muted });
     } else {
-      const bountyLabel = exclusive.owned
-        ? `Bounty secured: ${exclusive.name}`
-        : `Today's bounty: ${exclusive.name}`;
-      lines.push({ text: bountyLabel, role: 'micro', color: exclusive.owned ? UI.success : UI.goldSoft });
       if (!exclusive.owned) {
         lines.push({ text: exclusive.summary, role: 'micro', color: UI.muted });
         lines.push({ text: 'Clear today\'s curse to unlock', role: 'caption', color: UI.accentSoft });
@@ -368,6 +366,7 @@ export class HomeScene extends Scene {
     previewSize = 0,
     minHeight = compact ? 168 : 140,
     embedded = false,
+    bountyCaption?: { text: string; role: 'caption' | 'micro'; color: string },
   ) {
     const spacing = panelContentSpacing(compact);
     const chrome = embedded ? this.unifiedCardChrome(compact) : null;
@@ -377,6 +376,18 @@ export class HomeScene extends Scene {
     const previewGap = previewSize > 0 ? spacing.blockGap : 0;
     const textW = panelW - padX * 2;
     let textH = 0;
+    const caption = previewSize > 0
+      ? (bountyCaption ?? { text: "Today's bounty", role: 'caption' as const, color: UI.goldSoft })
+      : null;
+    if (caption) {
+      const probe = addUiText(this, -10000, -10000, caption.text, caption.role, {
+        color: caption.color,
+        align: 'center',
+        maxWidth: textW,
+      });
+      textH += probe.height + spacing.lineGap;
+      probe.destroy();
+    }
     for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i];
       if (!line) continue;
@@ -463,7 +474,12 @@ export class HomeScene extends Scene {
   private renderTodayHomeCard(
     profile: PlayerProfile,
     act: DailyActCard,
-    todayPlan: { lines: Array<{ text: string; role: 'caption' | 'heading' | 'micro'; color: string }>; panelH: number; previewSize: number },
+    todayPlan: {
+      lines: Array<{ text: string; role: 'caption' | 'heading' | 'micro'; color: string }>;
+      panelH: number;
+      previewSize: number;
+      bountyCaption: { text: string; role: 'caption' | 'micro'; color: string };
+    },
     centerX: number,
     cardTop: number,
     panelW: number,
@@ -478,6 +494,7 @@ export class HomeScene extends Scene {
       todayPlan.previewSize,
       compact ? 0 : undefined,
       true,
+      todayPlan.bountyCaption,
     );
     const actualTodayH = Math.max(todaySectionH, measuredTodayH);
     const cardH = actualTodayH;
@@ -495,6 +512,7 @@ export class HomeScene extends Scene {
       todayPlan.previewSize,
       todayPlan.lines,
       true,
+      todayPlan.bountyCaption,
     );
     return cardH;
   }
@@ -514,9 +532,10 @@ export class HomeScene extends Scene {
     panelW: number,
     minPanelH: number,
     compact = false,
-    desktopPreviewSize = 48,
+    desktopPreviewSize = 72,
     lineDefs?: Array<{ text: string; role: 'caption' | 'heading' | 'micro'; color: string }>,
     skipPanel = false,
+    bountyCaption?: { text: string; role: 'caption' | 'micro'; color: string },
   ): number {
     const spacing = panelContentSpacing(compact);
     const chrome = skipPanel ? this.unifiedCardChrome(compact) : null;
@@ -528,6 +547,7 @@ export class HomeScene extends Scene {
     const exclusive = gameState.boot?.init.dailyExclusive ?? buildTodayExclusiveFallback(profile, utcDate);
     const todayW = panelW - padX * 2;
     const lines = lineDefs ?? this.todayPanelLineDefs(profile, act, compact);
+    const caption = bountyCaption ?? this.todayBountyCaption(profile);
     const measured = this.measureTodayPanelHeight(
       panelW,
       lines,
@@ -535,21 +555,29 @@ export class HomeScene extends Scene {
       previewSize,
       skipPanel ? 0 : undefined,
       skipPanel,
+      caption,
     );
     const panelH = Math.max(minPanelH, measured);
     if (!skipPanel) addDarkPanel(this, centerX, panelY, panelW, panelH, 1);
     const panelTop = panelY - panelH / 2;
+    let y = panelTop + padTop;
     if (previewSize > 0) {
       const previewX = centerX;
-      const previewY = panelTop + padTop + previewSize / 2;
+      const previewY = y + previewSize / 2;
       this.drawBountyPreview(exclusive.id, previewX, previewY, previewSize, exclusive.owned);
+      y += previewSize + previewGap;
+      const captionText = addUiText(this, centerX, y, caption.text, caption.role, {
+        color: caption.color,
+        align: 'center',
+        maxWidth: todayW,
+        lineSpacing: compact ? 2 : 4,
+      }).setOrigin(0.5, 0).setDepth(3);
+      y += captionText.height + spacing.lineGap;
     }
-    const textCenterX = centerX;
-    let y = panelTop + padTop + (previewSize > 0 ? previewSize + previewGap : 0);
     for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i];
       if (!line) continue;
-      const text = addUiText(this, textCenterX, y, line.text, line.role, {
+      const text = addUiText(this, centerX, y, line.text, line.role, {
         color: line.color,
         align: 'center',
         maxWidth: todayW,
@@ -561,24 +589,39 @@ export class HomeScene extends Scene {
     return panelH;
   }
 
+  /** Soft luminous mat so dark LoRA subjects read on the dark today panel. */
+  private drawBountyPreviewMat(x: number, y: number, size: number) {
+    const g = this.add.graphics().setDepth(2);
+    const radius = size * 0.52;
+    g.fillStyle(0xf8f0dc, 0.12);
+    g.fillCircle(x, y, radius);
+    g.fillStyle(0xf5d878, 0.08);
+    g.fillCircle(x, y, radius * 0.72);
+    g.lineStyle(1.5, 0xf5d878, 0.38);
+    g.strokeCircle(x, y, radius);
+  }
+
+  /** Corner padlock — never covers the reward art. */
   private drawLockBadge(x: number, y: number, iconSize: number) {
-    const lockScale = Math.max(10, Math.round(iconSize * 0.34));
+    const lockScale = Math.max(9, Math.round(iconSize * 0.22));
     const bodyW = lockScale * 0.72;
     const bodyH = lockScale * 0.52;
     const shackleW = bodyW * 0.9;
     const shackleH = lockScale * 0.42;
     const accent = 0xd06070;
+    const badgeX = x + iconSize * 0.36;
+    const badgeY = y + iconSize * 0.36;
     const g = this.add.graphics().setDepth(5);
-    g.fillStyle(0x0d1820, 0.82);
-    g.fillCircle(x, y, lockScale * 0.62);
-    g.lineStyle(1.5, 0x4a3038, 0.9);
-    g.strokeCircle(x, y, lockScale * 0.62);
-    const bodyTop = y + lockScale * 0.04;
+    g.fillStyle(0x0d1820, 0.88);
+    g.fillCircle(badgeX, badgeY, lockScale * 0.58);
+    g.lineStyle(1.25, 0x4a3038, 0.95);
+    g.strokeCircle(badgeX, badgeY, lockScale * 0.58);
+    const bodyTop = badgeY + lockScale * 0.04;
     g.fillStyle(accent, 0.95);
-    g.fillRoundedRect(x - bodyW / 2, bodyTop, bodyW, bodyH, 2);
-    g.lineStyle(2, accent, 1);
+    g.fillRoundedRect(badgeX - bodyW / 2, bodyTop, bodyW, bodyH, 2);
+    g.lineStyle(1.75, accent, 1);
     g.strokeRoundedRect(
-      x - shackleW / 2,
+      badgeX - shackleW / 2,
       bodyTop - shackleH + 3,
       shackleW,
       shackleH,
@@ -586,8 +629,8 @@ export class HomeScene extends Scene {
     );
     const keyholeY = bodyTop + bodyH * 0.42;
     g.fillStyle(0x0d1820, 1);
-    g.fillCircle(x, keyholeY, Math.max(2, lockScale * 0.08));
-    g.fillRect(x - 1, keyholeY, 2, bodyH * 0.28);
+    g.fillCircle(badgeX, keyholeY, Math.max(1.5, lockScale * 0.07));
+    g.fillRect(badgeX - 1, keyholeY, 2, bodyH * 0.26);
   }
 
   private drawBountyPreview(
@@ -597,9 +640,11 @@ export class HomeScene extends Scene {
     size: number,
     owned: boolean,
   ) {
+    this.drawBountyPreviewMat(x, y, size);
     const def = DAILY_EXCLUSIVES[exclusiveId];
     const frame = this.exclusivePreviewFrame(def);
-    const alpha = owned ? 1 : 0.55;
+    // Keep locked art readable — lock badge carries the locked state.
+    const alpha = owned ? 1 : 0.92;
     let image: Phaser.GameObjects.Image | Phaser.GameObjects.Graphics | undefined;
     if (frame.courtId) {
       const court = COURT_SKINS[frame.courtId] ?? resolveCourtSkin(frame.courtId);
@@ -607,10 +652,17 @@ export class HomeScene extends Scene {
         image = addCourtPreview(this, court, x, y, size, 3, alpha);
       }
     } else if (frame.frame) {
-      image = addAtlasImage(this, x, y, frame.frame, size, 3).setAlpha(alpha);
+      image = addAtlasImage(this, x, y, frame.frame, size, 3, undefined, { knockout: true }).setAlpha(alpha);
     }
     if (!owned && image && !reducedMotion()) {
-      this.tweens.add({ targets: image, alpha: { from: 0.45, to: 0.7 }, yoyo: true, repeat: -1, duration: 900, ease: 'Sine.InOut' });
+      this.tweens.add({
+        targets: image,
+        alpha: { from: 0.84, to: 1 },
+        yoyo: true,
+        repeat: -1,
+        duration: 1100,
+        ease: 'Sine.InOut',
+      });
     }
     if (!owned) {
       this.drawLockBadge(x, y, size);

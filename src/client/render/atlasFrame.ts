@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { categoryFallbackFrame, countAnimFrameIndices } from '../../shared/atlasFrameUtils';
+import { knockoutNearBlackRgba } from '../../shared/knockoutNearBlack';
 import { reducedMotion } from './theme';
 
 const FALLBACK_FRAME = 'ui.category.upgrade';
@@ -35,6 +36,47 @@ export function loopAtlasFrame(scene: Phaser.Scene, base: string, ms = 160, max 
   return atlasHasFrame(scene, frame) ? frame : resolved;
 }
 
+/** Runtime near-black knockout for a single atlas frame (cached canvas texture). */
+export function ensureKnockedOutAtlasTexture(
+  scene: Phaser.Scene,
+  frame: string,
+  fallback?: string,
+): { key: string; frame?: string } {
+  const resolved = resolveAtlasFrame(scene, frame, fallback);
+  if (!atlasHasFrame(scene, resolved)) {
+    return { key: 'game-atlas', frame: resolved };
+  }
+  const cacheKey = `atlas-ko:${resolved}`;
+  if (scene.textures.exists(cacheKey)) return { key: cacheKey };
+
+  const atlas = scene.textures.get('game-atlas');
+  const sourceFrame = atlas.get(resolved);
+  const w = Math.max(1, Math.round(sourceFrame.cutWidth));
+  const h = Math.max(1, Math.round(sourceFrame.cutHeight));
+  const canvasTexture = scene.textures.createCanvas(cacheKey, w, h);
+  if (!canvasTexture) return { key: 'game-atlas', frame: resolved };
+
+  const ctx = canvasTexture.getContext();
+  const source = atlas.getSourceImage() as CanvasImageSource;
+  ctx.clearRect(0, 0, w, h);
+  ctx.drawImage(
+    source,
+    sourceFrame.cutX,
+    sourceFrame.cutY,
+    sourceFrame.cutWidth,
+    sourceFrame.cutHeight,
+    0,
+    0,
+    w,
+    h,
+  );
+  const imageData = ctx.getImageData(0, 0, w, h);
+  knockoutNearBlackRgba(imageData.data, w, h);
+  ctx.putImageData(imageData, 0, 0);
+  canvasTexture.refresh();
+  return { key: cacheKey };
+}
+
 export function addAtlasImage(
   scene: Phaser.Scene,
   x: number,
@@ -43,7 +85,12 @@ export function addAtlasImage(
   size: number,
   depth = 2,
   fallback?: string,
+  options?: { knockout?: boolean },
 ): Phaser.GameObjects.Image {
+  if (options?.knockout) {
+    const texture = ensureKnockedOutAtlasTexture(scene, frame, fallback);
+    return scene.add.image(x, y, texture.key, texture.frame).setDisplaySize(size, size).setDepth(depth);
+  }
   return scene
     .add
     .image(x, y, 'game-atlas', resolveAtlasFrame(scene, frame, fallback))

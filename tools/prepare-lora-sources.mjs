@@ -66,9 +66,15 @@ function syncDir(subdir, rename = (name) => name.replace(/\.png$/, '')) {
     const src = new URL(file, dir);
     // Never re-import black plates or weapon LoRA (weapons stay all-or-nothing in atlas).
     if (file.startsWith('paddle_') || isBadPublicPlate(src)) continue;
-    // Pickup idle plates are authored in tools/lora-sources (Cursor/Grok pilot).
-    // Do not let stale emberfall-lora/orbs overwrite coherent idle pairs.
-    if (file.startsWith('powerup_') || file.startsWith('creature_')) continue;
+    // Authored idle plates live in tools/lora-sources (Cursor GenerateImage).
+    // Do not let stale emberfall-lora outputs overwrite coherent idle pairs.
+    if (
+      file.startsWith('powerup_')
+      || file.startsWith('creature_')
+      || file.startsWith('ball_')
+      || file.startsWith('familiar_')
+      || file.startsWith('paddle_')
+    ) continue;
     const key = rename(file);
     copyFileSync(src, new URL(`${key}.png`, LORA_DIR));
     n += 1;
@@ -143,6 +149,10 @@ for (const file of readdirSync(LORA_DIR)) {
     synced += atlasAlias(stem, `${stem}_idle`);
   }
   if (stem.startsWith('ball_') && !stem.endsWith('_1') && !stem.includes('_idle')) {
+    synced += ensureBobFrame(stem);
+  }
+  // Pickup idle_1 AI plates were often 2-panel storyboards. If missing, duplicate frame0.
+  if ((stem.startsWith('creature_') || stem.startsWith('powerup_')) && stem.endsWith('_idle')) {
     synced += ensureBobFrame(stem);
   }
 }

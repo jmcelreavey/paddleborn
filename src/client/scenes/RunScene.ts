@@ -331,8 +331,10 @@ export class RunScene extends Scene {
     this.syncSprites(renderable.balls, this.ballSprites, () => loopAtlasFrame(this, renderable.ballSkin.assetKey, 120, 4), 32);
     this.ballTrails.update(this.time.now, renderable.balls, this.ballSprites, renderable.ballSkin);
     this.animateCollectedCritters(this.runtime.engine.drainCritterCollections());
-    this.syncSprites(renderable.powerUps, this.powerUpSprites, (powerUp) => loopAtlasFrame(this, `powerup.${powerUp.type}.idle`, 200, 4), 48, true);
-    this.syncSprites(renderable.creatures, this.creatureSprites, (creature) => loopAtlasFrame(this, `creature.${creature.type}.idle`, 220, 4), 52, true);
+    // Pickups: static idle (max=1). AI idle_1 plates were 2-panel storyboards and flickered.
+    // Motion comes from syncSprites roam bob only until coherent single-subject pairs exist.
+    this.syncSprites(renderable.powerUps, this.powerUpSprites, (powerUp) => loopAtlasFrame(this, `powerup.${powerUp.type}.idle`, 200, 1), 48, true);
+    this.syncSprites(renderable.creatures, this.creatureSprites, (creature) => loopAtlasFrame(this, `creature.${creature.type}.idle`, 220, 1), 52, true);
     this.updateOrbEffects(renderable.powerUps, renderable.creatures);
     if (renderable.timePoolActive) {
       const x = renderable.player.x + renderable.player.w + 58;

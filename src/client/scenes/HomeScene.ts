@@ -679,30 +679,38 @@ export class HomeScene extends Scene {
   }
 
   private renderShop(profile: PlayerProfile) {
+    const spacing = panelContentSpacing(false);
+    const contentLeft = 48;
+    const contentRight = 752;
+    const contentWidth = contentRight - contentLeft;
     addUiText(this, 56, 50, 'Armory', 'title', { color: UI.cream }).setOrigin(0, 0.5);
     addCoinLabel(this, 742, 50, profile.coins, { suffix: 'coins', align: 'right' });
     if (playerIsGuest()) {
       addUiText(this, 398, 50, 'Sign in to keep your hoard', 'micro', { color: UI.goldSoft }).setOrigin(0.5);
     }
-    this.drawEquippedStrip(profile, 400, 118);
-    addDarkButton(this, 700, 118, this.ownedOnly ? 'Owned' : 'All', () => {
+
+    const stripIconSize = 42;
+    const ownedW = 88;
+    const ownedH = 28;
+    const tabH = 34;
+    // Same chrome row as the strip, but reserve full row height so Owned never sits on Runes.
+    const chromeY = 108;
+    this.drawEquippedStrip(profile, contentLeft + (contentWidth - ownedW - spacing.blockGap) / 2, chromeY, {
+      iconSize: stripIconSize,
+      iconGap: spacing.blockGap + 4,
+      labelGap: spacing.blockGap + 2,
+    });
+    addDarkButton(this, contentRight - ownedW / 2, chromeY, this.ownedOnly ? 'Owned' : 'All', () => {
       this.ownedOnly = !this.ownedOnly;
       this.shopPage = 0;
       this.selectedItemId = null;
       this.render();
-    }, 88, 28, this.busy || this.category === 'upgrade', this.ownedOnly, true);
-    const tabCount = SHOP_CATEGORIES.length;
-    const tabAreaLeft = 48;
-    const tabAreaRight = 752;
-    const tabGap = (tabAreaRight - tabAreaLeft) / tabCount;
-    const tabW = Math.min(112, Math.floor(tabGap) - 8);
-    SHOP_CATEGORIES.forEach(([category, label], index) => {
-      addDarkButton(this, tabAreaLeft + tabGap * (index + 0.5), 152, label, () => this.turnPage(() => {
-        this.category = category;
-        this.selectedItemId = null;
-        this.shopPage = 0;
-      }), tabW, 34, this.busy, category === this.category, true);
-    });
+    }, ownedW, ownedH, this.busy || this.category === 'upgrade', this.ownedOnly, true);
+    const chromeBottom = chromeY + Math.max(stripIconSize, ownedH) / 2;
+    const tabY = chromeBottom + spacing.blockGap + tabH / 2;
+    this.drawShopCategoryTabs(contentLeft, tabY, contentWidth, tabH, spacing);
+    const listStartY = tabY + tabH / 2 + spacing.blockGap + 17;
+
     const items = this.shopItems(profile);
     const pageCount = Math.max(1, Math.ceil(items.length / 6));
     this.shopPage = Math.min(this.shopPage, pageCount - 1);
@@ -718,7 +726,6 @@ export class HomeScene extends Scene {
     const listSlotRight = listSlotCenterX + listSlotW / 2;
     const listNameX = 592;
     if (selected) {
-      const spacing = panelContentSpacing(false);
       const detailPanelTop = 300 - 280 / 2;
       addDarkPanel(this, detailPanelX, 300, detailPanelW, 280, 1);
       const preview = this.drawItemPreview(selected, 170, 288, 140);
@@ -738,7 +745,7 @@ export class HomeScene extends Scene {
       if (preview && !reducedMotion()) this.tweens.add({ targets: preview, y: preview.y - 6, yoyo: true, repeat: -1, duration: 820, ease: 'Sine.InOut' });
     }
     pageItems.forEach((item, index) => {
-      const rowY = 188 + index * 40;
+      const rowY = listStartY + index * 40;
       addDarkItemSlot(this, listSlotCenterX, rowY, listSlotW, 34, () => { this.selectedItemId = item.id; this.render(); }, item.id === selected?.id);
       this.drawItemPreview(item, 566, rowY, 30);
       const badge = this.shopItemBadge(item);
@@ -763,26 +770,36 @@ export class HomeScene extends Scene {
   private renderPortraitShop(profile: PlayerProfile, layout: BookLayout) {
     const { centerX, left, width, top, height } = layout;
     const y = (frac: number) => top + height * frac;
+    const spacing = panelContentSpacing(true);
     addUiText(this, left + 42, y(0.04), 'Armory', 'title', { color: UI.cream }).setOrigin(0, 0.5);
     addCoinLabel(this, left + width - 42, y(0.04), profile.coins, { suffix: 'coins', align: 'right' });
     if (playerIsGuest()) {
       addUiText(this, centerX, y(0.075), 'Sign in to keep your hoard', 'micro', { color: UI.goldSoft }).setOrigin(0.5);
     }
-    this.drawEquippedStrip(profile, centerX, y(0.11));
-    addDarkButton(this, centerX, y(0.155), this.ownedOnly ? 'Owned only' : 'Show all', () => {
+
+    const stripIconSize = Math.round(Math.min(48, Math.max(40, height * 0.042)));
+    const ownedH = 30;
+    const ownedW = Math.min(160, width * 0.4);
+    const tabH = 40;
+    const wearingY = y(0.105);
+    this.drawEquippedStrip(profile, centerX, wearingY, {
+      iconSize: stripIconSize,
+      iconGap: spacing.blockGap + 4,
+      labelGap: spacing.blockGap + 2,
+    });
+    // Own row under the strip — clear gap before category tabs.
+    const ownedY = wearingY + stripIconSize / 2 + spacing.blockGap + ownedH / 2;
+    addDarkButton(this, centerX, ownedY, this.ownedOnly ? 'Owned only' : 'Show all', () => {
       this.ownedOnly = !this.ownedOnly;
       this.shopPage = 0;
       this.selectedItemId = null;
       this.render();
-    }, Math.min(160, width * 0.4), 30, this.busy || this.category === 'upgrade', this.ownedOnly, true);
-    const tabY = y(0.2);
-    const tabGap = (width - 52) / SHOP_CATEGORIES.length;
-    const tabStart = centerX - ((SHOP_CATEGORIES.length - 1) * tabGap) / 2;
-    SHOP_CATEGORIES.forEach(([category, label], index) => addDarkButton(this, tabStart + index * tabGap, tabY, label, () => this.turnPage(() => {
-      this.category = category;
-      this.selectedItemId = null;
-      this.shopPage = 0;
-    }), tabGap - 10, 40, this.busy, category === this.category, true));
+    }, ownedW, ownedH, this.busy || this.category === 'upgrade', this.ownedOnly, true);
+    const tabY = ownedY + ownedH / 2 + spacing.blockGap + tabH / 2;
+    const tabAreaLeft = left + spacing.insetX;
+    const tabAreaWidth = width - spacing.insetX * 2;
+    this.drawShopCategoryTabs(tabAreaLeft, tabY, tabAreaWidth, tabH, spacing);
+
     const items = this.shopItems(profile);
     const pageCount = Math.max(1, Math.ceil(items.length / 6));
     this.shopPage = Math.min(this.shopPage, pageCount - 1);
@@ -794,12 +811,13 @@ export class HomeScene extends Scene {
     const detailPanelRight = centerX + detailPanelW / 2;
     const previewX = detailPanelLeft + detailPanelW * 0.24;
     const detailX = detailPanelLeft + detailPanelW * 0.54;
+    const chromeBottom = tabY + tabH / 2;
+    const detailPanelH = height * 0.32;
+    const detailCy = Math.max(y(0.31), chromeBottom + spacing.blockGap + detailPanelH / 2);
     if (selected) {
-      const spacing = panelContentSpacing(true);
-      const detailPanelH = height * 0.32;
-      addDarkPanel(this, centerX, y(0.31), detailPanelW, detailPanelH, 1);
-      const preview = this.drawItemPreview(selected, previewX, y(0.3), Math.min(210, height * 0.16));
-      const panelTop = y(0.31) - detailPanelH / 2;
+      addDarkPanel(this, centerX, detailCy, detailPanelW, detailPanelH, 1);
+      const preview = this.drawItemPreview(selected, previewX, detailCy - height * 0.01, Math.min(210, height * 0.16));
+      const panelTop = detailCy - detailPanelH / 2;
       const detailTextW = detailPanelRight - detailX - spacing.insetX;
       const textTop = panelTop + spacing.insetY;
       const nameText = addUiText(this, detailX, textTop, selected.name, 'title', { color: UI.cream, maxWidth: detailTextW }).setOrigin(0, 0).setDepth(3);
@@ -811,17 +829,19 @@ export class HomeScene extends Scene {
         addUiText(this, detailX, statusY, selected.status, 'caption', { color: UI.goldSoft, maxWidth: detailTextW, lineSpacing: 4 }).setOrigin(0, 0).setDepth(3);
       }
       if (this.errorMessage) addUiText(this, detailX, statusY + 26, this.errorMessage, 'micro', { color: UI.accentSoft, maxWidth: detailTextW }).setOrigin(0, 0).setDepth(3);
-      const buttonY = Math.max(y(0.42), statusY + spacing.blockGap + 24);
+      const buttonY = Math.max(detailCy + detailPanelH * 0.28, statusY + spacing.blockGap + 24);
       addDarkButton(this, detailX + detailTextW / 2, buttonY, this.busy ? 'Inscribing...' : selected.actionLabel, () => this.performItemAction(selected), Math.min(260, detailTextW), 46, selected.actionDisabled || this.busy);
       if (preview && !reducedMotion()) {
         this.tweens.add({ targets: preview, y: preview.y - 8, yoyo: true, repeat: -1, duration: 840, ease: 'Sine.InOut' });
       }
     }
-    addUiText(this, left + 42, y(0.51), 'Loot pile', 'heading', { color: UI.cream }).setOrigin(0, 0.5);
+    const lootHeaderY = Math.max(y(0.51), detailCy + detailPanelH / 2 + spacing.blockGap + 12);
+    addUiText(this, left + 42, lootHeaderY, 'Loot pile', 'heading', { color: UI.cream }).setOrigin(0, 0.5);
     const columnWidth = (width - 108) / 2;
+    const lootStartY = lootHeaderY + spacing.blockGap + height * 0.04;
     pageItems.forEach((item, index) => {
       const x = left + 54 + columnWidth / 2 + (index % 2) * columnWidth;
-      const rowY = y(0.575) + Math.floor(index / 2) * height * 0.085;
+      const rowY = lootStartY + Math.floor(index / 2) * height * 0.085;
       const slotRight = x + (columnWidth - 14) / 2 - 10;
       const nameX = x - columnWidth * 0.11;
       const badge = this.shopItemBadge(item);
@@ -843,6 +863,27 @@ export class HomeScene extends Scene {
       addDarkButton(this, centerX + 94, y(0.84), 'Next', () => this.turnPage(() => { this.shopPage = Math.min(pageCount - 1, this.shopPage + 1); this.selectedItemId = null; }), 88, 40, this.shopPage >= pageCount - 1 || this.busy);
     }
     addDarkButton(this, centerX, y(0.93), 'Back', () => this.turnPage(() => { this.mode = 'menu'; }), Math.min(240, width * 0.42), 42, this.busy);
+  }
+
+  /** Equal-width category tabs with consistent gaps inside the panel content area. */
+  private drawShopCategoryTabs(
+    left: number,
+    top: number,
+    width: number,
+    tabH: number,
+    spacing: PanelContentSpacing,
+  ) {
+    const tabCount = SHOP_CATEGORIES.length;
+    const tabGap = spacing.lineGap;
+    const tabW = (width - tabGap * (tabCount - 1)) / tabCount;
+    SHOP_CATEGORIES.forEach(([category, label], index) => {
+      const x = left + tabW / 2 + index * (tabW + tabGap);
+      addDarkButton(this, x, top, label, () => this.turnPage(() => {
+        this.category = category;
+        this.selectedItemId = null;
+        this.shopPage = 0;
+      }), tabW, tabH, this.busy, category === this.category, true);
+    });
   }
 
   private drawItemPreview(item: ShopDisplayItem, x: number, y: number, size: number) {
@@ -917,23 +958,33 @@ export class HomeScene extends Scene {
     });
   }
 
-  private drawEquippedStrip(profile: PlayerProfile, centerX: number, y: number) {
+  private drawEquippedStrip(
+    profile: PlayerProfile,
+    centerX: number,
+    y: number,
+    options: { iconSize?: number; iconGap?: number; labelGap?: number } = {},
+  ) {
     const paddle = PADDLE_SKINS[profile.equippedPaddle] ?? resolvePaddleSkin(profile.equippedPaddle);
     const ball = BALL_SKINS[profile.equippedBall] ?? resolveBallSkin(profile.equippedBall);
     const court = COURT_SKINS[profile.equippedCourt] ?? resolveCourtSkin(profile.equippedCourt);
     const familiar = FAMILIARS[profile.equippedFamiliar] ?? FAMILIARS.mossbit!;
-    const size = 34;
-    const gap = 12;
+    const size = options.iconSize ?? 42;
+    const gap = options.iconGap ?? 14;
+    const labelGap = options.labelGap ?? 12;
     const frames: Array<{ frame: string; courtId?: string }> = [
       { frame: `${(paddle ?? { assetKey: 'paddle.classic' }).assetKey}.idle` },
       { frame: (ball ?? { assetKey: 'ball.classic' }).assetKey },
       { frame: court ? court.assetKey : 'court.midnight', courtId: profile.equippedCourt },
       { frame: `${familiar.previewAssetKey}.idle` },
     ];
-    const totalW = frames.length * size + (frames.length - 1) * gap;
-    addUiText(this, centerX - totalW / 2 - 10, y, 'Wearing', 'micro', { color: UI.muted }).setOrigin(1, 0.5).setDepth(3);
+    const iconsW = frames.length * size + (frames.length - 1) * gap;
+    const label = addUiText(this, 0, y, 'Wearing', 'micro', { color: UI.muted }).setOrigin(0, 0.5).setDepth(3);
+    const totalW = label.width + labelGap + iconsW;
+    const startX = centerX - totalW / 2;
+    label.setX(startX);
+    const iconsLeft = startX + label.width + labelGap;
     frames.forEach((slot, index) => {
-      const x = centerX - totalW / 2 + size / 2 + index * (size + gap);
+      const x = iconsLeft + size / 2 + index * (size + gap);
       if (slot.courtId) {
         const skin = COURT_SKINS[slot.courtId] ?? resolveCourtSkin(slot.courtId);
         if (skin) {

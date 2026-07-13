@@ -20,9 +20,6 @@ export class Preloader extends Scene {
     for (const name of MENU_BACKDROP_TEXTURES) {
       this.load.image(name, `assets/backgrounds/${name}.jpg`);
     }
-    for (const name of ['iron-sword', 'mithril', 'battle-axe', 'war-hammer', 'arcane-staff', 'gold-sword']) {
-      this.load.image(`armory.${name}`, `assets/armory/${name}.png`);
-    }
     this.load.atlas('game-atlas', 'assets/game/game-atlas.png', 'assets/game/game-atlas.json');
     this.load.atlas('kenney-fx', 'assets/kenney/kenney-fx.png', 'assets/kenney/kenney-fx.json');
     preloadCourtTextures(this);

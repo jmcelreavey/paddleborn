@@ -18,6 +18,7 @@ import { kenneyFxKindFromFrame, playKenneyFx } from '../fx/kenneyFx';
 import { CritterFloatQueue, critterEffectFrame, critterFlashTint, critterFloatColor, critterLoreSnippet } from '../fx/critterHitFeedback';
 import { BallTrailManager } from '../fx/ballTrails';
 import { OrbEffectManager } from '../fx/orbEffects';
+import { loopAtlasFrame, resolveAtlasFrame } from '../render/atlasFrame';
 
 const ENEMY_PET_KEY = 'familiar.cindlet';
 const FAMILIAR_SPRITE_LIFT = 22;
@@ -280,9 +281,9 @@ export class RunScene extends Scene {
     this.graphics.strokeRect(4, 4, GAME_WIDTH - 8, this.courtPlayHeight - 8);
     this.drawDailyRule(renderable.dailyAct?.arenaRule, renderable.stormCountdown);
     this.playerSprite.setPosition(Math.round(renderable.player.x + 28 + this.weaponKick), Math.round(this.toCourtY(renderable.player.y + renderable.player.h / 2))).setDisplaySize(WEAPON_DISPLAY_PX, WEAPON_DISPLAY_PX);
-    if (!this.weaponAnimating) this.playerSprite.setFrame(this.loopFrame(`${this.runtime.engine.paddleSkin.assetKey}.idle`, 4, 140));
+    if (!this.weaponAnimating) this.playerSprite.setFrame(loopAtlasFrame(this, `${this.runtime.engine.paddleSkin.assetKey}.idle`, 140, 4));
     this.aiSprite.setPosition(Math.round(renderable.ai.x - 14), Math.round(this.toCourtY(renderable.ai.y + renderable.ai.h / 2))).setDisplaySize(WEAPON_DISPLAY_PX, WEAPON_DISPLAY_PX);
-    if (!this.aiWeaponAnimating) this.aiSprite.setFrame(this.loopFrame('paddle.ai.idle', 4, 160));
+    if (!this.aiWeaponAnimating) this.aiSprite.setFrame(loopAtlasFrame(this, 'paddle.ai.idle', 160, 4));
     this.updateAiFamiliar(renderable.aiSkillPulse || renderable.aiFocusActive);
     if (renderable.aiSkillPulse) {
       this.graphics.lineStyle(2, 0xf87171, 0.7);
@@ -327,11 +328,11 @@ export class RunScene extends Scene {
       }
       this.previousBallVx.set(ball, ball.vx);
     }
-    this.syncSprites(renderable.balls, this.ballSprites, () => this.loopFrame(renderable.ballSkin.assetKey, 2, 120), 32);
+    this.syncSprites(renderable.balls, this.ballSprites, () => loopAtlasFrame(this, renderable.ballSkin.assetKey, 120, 4), 32);
     this.ballTrails.update(this.time.now, renderable.balls, this.ballSprites, renderable.ballSkin);
     this.animateCollectedCritters(this.runtime.engine.drainCritterCollections());
-    this.syncSprites(renderable.powerUps, this.powerUpSprites, (powerUp) => this.loopFrame(`powerup.${powerUp.type}.idle`, 2, 200), 48, true);
-    this.syncSprites(renderable.creatures, this.creatureSprites, (creature) => this.loopFrame(`creature.${creature.type}.idle`, 2, 220), 52, true);
+    this.syncSprites(renderable.powerUps, this.powerUpSprites, (powerUp) => loopAtlasFrame(this, `powerup.${powerUp.type}.idle`, 200, 4), 48, true);
+    this.syncSprites(renderable.creatures, this.creatureSprites, (creature) => loopAtlasFrame(this, `creature.${creature.type}.idle`, 220, 4), 52, true);
     this.updateOrbEffects(renderable.powerUps, renderable.creatures);
     if (renderable.timePoolActive) {
       const x = renderable.player.x + renderable.player.w + 58;
@@ -358,16 +359,9 @@ export class RunScene extends Scene {
     this.updateFamiliar();
   }
 
-  private loopFrame(base: string, count: number, ms = 160) {
-    if (reducedMotion() || count <= 1) return base;
-    const index = Math.floor(this.time.now / ms) % count;
-    return index === 0 ? base : `${base}_${index}`;
-  }
-
-  // Familiar lives in the court-side perch alcove — fixed, readable, out of the paddle lane.
   private updateFamiliar() {
     const key = this.runtime.engine.familiar.previewAssetKey;
-    if (!this.familiarReacting) this.familiarSprite.setFrame(this.loopFrame(`${key}.idle`, 2, 280));
+    if (!this.familiarReacting) this.familiarSprite.setFrame(loopAtlasFrame(this, `${key}.idle`, 280, 4));
     const id = this.runtime.engine.familiar.id;
     let oy = 0, rot = 0;
     if (!reducedMotion() && !this.familiarReacting) {
@@ -389,13 +383,13 @@ export class RunScene extends Scene {
       active.add(actor);
       let sprite = sprites.get(actor);
       if (!sprite) {
-        sprite = this.add.image(actor.x, actor.y, 'game-atlas', frame(actor)).setDisplaySize(size, size).setDepth(4);
+        sprite = this.add.image(actor.x, actor.y, 'game-atlas', resolveAtlasFrame(this, frame(actor))).setDisplaySize(size, size).setDepth(4);
         sprites.set(actor, sprite);
       }
       const phase = actor.y * 0.07;
       const roamX = roam ? Math.sin(this.time.now / 360 + phase) * 3 : 0;
       const roamY = roam ? Math.cos(this.time.now / 430 + phase) * 2 : 0;
-      sprite.setFrame(frame(actor));
+      sprite.setFrame(resolveAtlasFrame(this, frame(actor)));
       sprite.setPosition(Math.round(actor.x + roamX), Math.round(this.toCourtY(actor.y) + roamY));
     }
     for (const [actor, sprite] of sprites) if (!active.has(actor)) { sprite.destroy(); sprites.delete(actor); }
@@ -412,7 +406,7 @@ export class RunScene extends Scene {
       const x = sprite.x;
       const y = sprite.y;
       gameAudio.collectOrb(collection.kind, collection.type, collection.hostile || forEnemy);
-      sprite.setFrame(`${collection.kind}.${collection.type}.${forEnemy || collection.hostile ? 'angry' : 'happy'}`).setDepth(7);
+      sprite.setFrame(resolveAtlasFrame(this, `${collection.kind}.${collection.type}.${forEnemy || collection.hostile ? 'angry' : 'happy'}`)).setDepth(7);
       sprite.setTint(critterFlashTint(collection));
       this.critterFloats.spawn(x, y, collection.label, critterFloatColor(collection), critterLoreSnippet(collection));
       this.playEffect(critterEffectFrame(collection), x, y, reducedMotion() ? 40 : 52);
@@ -481,14 +475,14 @@ export class RunScene extends Scene {
     const frameMs = 34;
     const follow = `${key}.strike_5`;
     const recoverFrames = [`${key}.recover`, `${key}.recover_1`, `${key}.recover_2`];
-    this.playerSprite.setFrame(`${key}.strike_4`).setTint(0xffffff);
+    this.playerSprite.setFrame(resolveAtlasFrame(this, `${key}.strike_4`)).setTint(0xffffff);
     this.time.delayedCall(50, () => this.playerSprite.clearTint());
     this.playEffect('effect.contact', contactX, y, 30 + band * 7);
     if (band >= 3) this.playEffect('effect.heat', contactX, y, 20 + band * 6);
     const px = this.playerSprite.x + 18;
     const py = this.playerSprite.y;
     if (!playKenneyFx(this, 'strike', px, py, 80)) this.playEffect('effect.contact', px, py, 36);
-    this.strikeTimers.push(this.time.delayedCall(frameMs, () => this.playerSprite.setFrame(follow)));
+    this.strikeTimers.push(this.time.delayedCall(frameMs, () => this.playerSprite.setFrame(resolveAtlasFrame(this, follow))));
     if (id === 'aegis') this.tweens.add({ targets: this, weaponKick: 18, yoyo: true, duration: 80, ease: 'Back.easeOut' });
     else if (id === 'lance') this.tweens.add({ targets: this, weaponKick: 24, yoyo: true, duration: 70, ease: 'Cubic.easeOut' });
     else if (id === 'matrix') { this.playerSprite.setAngle(-8); this.tweens.add({ targets: this.playerSprite, angle: 18, yoyo: true, duration: 90, ease: 'Sine.easeOut' }); }
@@ -498,11 +492,11 @@ export class RunScene extends Scene {
     else if (id === 'twin') { this.playerSprite.setAngle(-12); this.tweens.add({ targets: this.playerSprite, angle: 12, yoyo: true, repeat: 1, duration: 35, ease: 'Sine.easeOut' }); }
     else { this.playerSprite.setAngle(-14); this.tweens.add({ targets: this.playerSprite, angle: 20, yoyo: true, duration: 85, ease: 'Sine.easeOut' }); }
     recoverFrames.forEach((frame, index) => {
-      this.strikeTimers.push(this.time.delayedCall(frameMs * (2 + index), () => this.playerSprite.setFrame(frame)));
+      this.strikeTimers.push(this.time.delayedCall(frameMs * (2 + index), () => this.playerSprite.setFrame(resolveAtlasFrame(this, frame))));
     });
     this.strikeTimers.push(this.time.delayedCall(frameMs * (2 + recoverFrames.length) + 16, () => {
       this.weaponKick = 0;
-      this.playerSprite.setFrame(`${key}.idle`).setAngle(0).setAlpha(1).setDisplaySize(WEAPON_DISPLAY_PX, WEAPON_DISPLAY_PX);
+      this.playerSprite.setFrame(resolveAtlasFrame(this, `${key}.idle`)).setAngle(0).setAlpha(1).setDisplaySize(WEAPON_DISPLAY_PX, WEAPON_DISPLAY_PX);
       this.weaponAnimating = false;
     }));
   }
@@ -523,25 +517,25 @@ export class RunScene extends Scene {
       return;
     }
     const frameMs = 34;
-    this.aiSprite.setFrame(`${key}.strike_4`).setTint(0xffffff);
+    this.aiSprite.setFrame(resolveAtlasFrame(this, `${key}.strike_4`)).setTint(0xffffff);
     this.time.delayedCall(50, () => this.aiSprite.clearTint());
     this.playEffect('effect.contact', contactX, y, 28);
     playKenneyFx(this, 'strike', this.aiSprite.x - 18, this.aiSprite.y, 72);
     this.aiSprite.setAngle(0);
     this.tweens.add({ targets: this.aiSprite, angle: -16, yoyo: true, duration: 80, ease: 'Sine.easeOut' });
-    this.aiStrikeTimers.push(this.time.delayedCall(frameMs, () => this.aiSprite.setFrame(`${key}.strike_5`)));
+    this.aiStrikeTimers.push(this.time.delayedCall(frameMs, () => this.aiSprite.setFrame(resolveAtlasFrame(this, `${key}.strike_5`))));
     for (const [index, frame] of [`${key}.recover`, `${key}.recover_1`, `${key}.recover_2`].entries()) {
-      this.aiStrikeTimers.push(this.time.delayedCall(frameMs * (2 + index), () => this.aiSprite.setFrame(frame)));
+      this.aiStrikeTimers.push(this.time.delayedCall(frameMs * (2 + index), () => this.aiSprite.setFrame(resolveAtlasFrame(this, frame))));
     }
     this.aiStrikeTimers.push(this.time.delayedCall(frameMs * 5 + 16, () => {
-      this.aiSprite.setFrame(`${key}.idle`).setAngle(0).setDisplaySize(WEAPON_DISPLAY_PX, WEAPON_DISPLAY_PX);
+      this.aiSprite.setFrame(resolveAtlasFrame(this, `${key}.idle`)).setAngle(0).setDisplaySize(WEAPON_DISPLAY_PX, WEAPON_DISPLAY_PX);
       this.aiWeaponAnimating = false;
     }));
   }
 
   // Enemy familiar in its perch — bobs idle, flares to its active pose while a skill is live.
   private updateAiFamiliar(active: boolean) {
-    const frame = active ? this.loopFrame(`${ENEMY_PET_KEY}.active`, 2, 150) : this.loopFrame(`${ENEMY_PET_KEY}.idle`, 2, 280);
+    const frame = active ? loopAtlasFrame(this, `${ENEMY_PET_KEY}.active`, 150, 4) : loopAtlasFrame(this, `${ENEMY_PET_KEY}.idle`, 280, 4);
     this.aiFamiliarSprite.setFrame(frame);
     const oy = reducedMotion() ? 0 : Math.sin(this.time.now / 300) * (active ? 4 : 2);
     this.aiFamiliarSprite.setPosition(this.perchLayout.enemyX, Math.round(this.perchLayout.enemyY - FAMILIAR_SPRITE_LIFT + oy)).setDisplaySize(48, 48);
@@ -553,14 +547,14 @@ export class RunScene extends Scene {
     for (const timer of this.strikeTimers) timer.remove(false);
     this.strikeTimers = [];
     this.weaponAnimating = true;
-    this.playerSprite.setFrame(`${key}.${state}`);
+    this.playerSprite.setFrame(resolveAtlasFrame(this, `${key}.${state}`));
     if (!reducedMotion()) {
       const angle = state === 'slow' ? -8 : 8;
       this.tweens.killTweensOf(this.playerSprite);
       this.tweens.add({ targets: this.playerSprite, angle, scale: state === 'ability' ? 1.15 : 1.05, yoyo: true, duration: 130 });
     }
     this.strikeTimers.push(this.time.delayedCall(reducedMotion() ? 100 : 300, () => {
-      this.playerSprite.setFrame(`${key}.idle`).setDisplaySize(WEAPON_DISPLAY_PX, WEAPON_DISPLAY_PX).setRotation(0).setAlpha(1);
+      this.playerSprite.setFrame(resolveAtlasFrame(this, `${key}.idle`)).setDisplaySize(WEAPON_DISPLAY_PX, WEAPON_DISPLAY_PX).setRotation(0).setAlpha(1);
       this.weaponAnimating = false;
     }));
   }
@@ -570,12 +564,12 @@ export class RunScene extends Scene {
     this.familiarTimer?.remove(false);
     this.tweens.killTweensOf(this.familiarSprite);
     this.tweens.killTweensOf(this);
-    this.familiarSprite.setFrame(`${key}.${state}`);
+    this.familiarSprite.setFrame(resolveAtlasFrame(this, `${key}.${state}`));
     this.familiarReacting = true;
     this.familiarSprite.setRotation(0);
     if (reducedMotion()) {
       this.familiarHop = 0;
-      this.familiarTimer = this.time.delayedCall(120, () => { this.familiarReacting = false; this.familiarSprite.setFrame(`${key}.idle`).setScale(52 / 64); });
+      this.familiarTimer = this.time.delayedCall(120, () => { this.familiarReacting = false; this.familiarSprite.setFrame(resolveAtlasFrame(this, `${key}.idle`)).setScale(52 / 64); });
       return;
     }
     // Hop up for cheer/active, droop for sad — position follows the paddle each frame.
@@ -586,7 +580,7 @@ export class RunScene extends Scene {
     const baseScale = 52 / 64;
     this.familiarSprite.setScale(baseScale);
     this.tweens.add({ targets: this.familiarSprite, scaleX: baseScale * (state === 'sad' ? 0.9 : 1.2), scaleY: baseScale * (state === 'sad' ? 0.8 : 1.15), yoyo: true, repeat, duration: 150 });
-    this.familiarTimer = this.time.delayedCall(360 + repeat * 300, () => { this.familiarReacting = false; this.familiarSprite.setFrame(`${key}.idle`).setScale(baseScale); });
+    this.familiarTimer = this.time.delayedCall(360 + repeat * 300, () => { this.familiarReacting = false; this.familiarSprite.setFrame(resolveAtlasFrame(this, `${key}.idle`)).setScale(baseScale); });
   }
 
   private playEffect(frame: string, x: number, y: number, size: number) {

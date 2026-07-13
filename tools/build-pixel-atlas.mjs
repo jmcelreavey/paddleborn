@@ -74,10 +74,27 @@ function loraKey(frameName) {
   return frameName.replace(/\./g, '_');
 }
 
+/** Skip empty, transparent, or black placeholder LoRA tiles — use procedural fallback. */
+function isBadLoraPng(png) {
+  let opaque = 0;
+  let dark = 0;
+  for (let i = 0; i < png.data.length; i += 4) {
+    const a = png.data[i + 3];
+    if (a < 16) continue;
+    opaque += 1;
+    if (png.data[i] < 24 && png.data[i + 1] < 24 && png.data[i + 2] < 24) dark += 1;
+  }
+  if (opaque < 48) return true;
+  if (dark / opaque > 0.92) return true;
+  return false;
+}
+
 function loadLoraPng(frameName) {
   const path = new URL(`${loraKey(frameName)}.png`, LORA_DIR);
   if (!existsSync(path)) return null;
-  return PNG.sync.read(readFileSync(path));
+  const png = PNG.sync.read(readFileSync(path));
+  if (isBadLoraPng(png)) return null;
+  return png;
 }
 
 function blitLoraIntoSprite(s, png, pad = 0.9) {

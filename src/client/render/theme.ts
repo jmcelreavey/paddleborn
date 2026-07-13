@@ -408,13 +408,15 @@ export function addDarkButton(
   height = 44,
   disabled = false,
   selected = false,
+  tab = false,
 ) {
   const container = scene.add.container(x, y).setDepth(4);
   const bg = scene.add.graphics();
   const draw = (hover = false) => {
     bg.clear();
     drawRoundedPanel(bg, 0, 0, width, height, 8, disabled ? 0x142029 : hover ? 0x1b3139 : selected ? 0x1d353b : 0x12232b, disabled ? 0.62 : 1);
-    drawRoundedStroke(bg, 0, 0, width, height, 8, selected || hover ? BOOK.brass : 0x35515a, selected ? 2 : 1.25, disabled ? 0.45 : 0.9);
+    const strokeColor = selected ? BOOK.brass : hover && !tab ? BOOK.brass : 0x35515a;
+    drawRoundedStroke(bg, 0, 0, width, height, 8, strokeColor, selected ? 2 : 1.25, disabled ? 0.45 : 0.9);
   };
   draw();
   const text = addUiText(scene, 0, 0, label, 'buttonTitle', { color: disabled ? '#718087' : UI.cream, align: 'center' }).setOrigin(0.5);

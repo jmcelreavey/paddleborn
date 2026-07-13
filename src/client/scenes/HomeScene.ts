@@ -636,7 +636,7 @@ export class HomeScene extends Scene {
         this.category = category;
         this.selectedItemId = null;
         this.shopPage = 0;
-      }), 108, 34, this.busy, category === this.category);
+      }), 108, 34, this.busy, category === this.category, true);
     });
     const items = this.shopItems(profile);
     const pageCount = Math.max(1, Math.ceil(items.length / 6));
@@ -671,7 +671,6 @@ export class HomeScene extends Scene {
       addDarkButton(this, 404, buttonY, this.busy ? 'Inscribing...' : selected.actionLabel, () => this.performItemAction(selected), 184, 40, selected.actionDisabled || this.busy);
       if (preview && !reducedMotion()) this.tweens.add({ targets: preview, y: preview.y - 6, yoyo: true, repeat: -1, duration: 820, ease: 'Sine.InOut' });
     }
-    addUiText(this, 544, 126, `${SHOP_CATEGORIES.find(([key]) => key === this.category)?.[1] ?? 'Junk'}`, 'heading', { color: UI.cream }).setOrigin(0, 0.5);
     pageItems.forEach((item, index) => {
       const rowY = 160 + index * 44;
       addDarkItemSlot(this, listSlotCenterX, rowY, listSlotW, 36, () => { this.selectedItemId = item.id; this.render(); }, item.id === selected?.id);
@@ -716,7 +715,7 @@ export class HomeScene extends Scene {
       this.category = category;
       this.selectedItemId = null;
       this.shopPage = 0;
-    }), tabGap - 10, 40, this.busy, category === this.category));
+    }), tabGap - 10, 40, this.busy, category === this.category, true));
     const items = this.shopItems(profile);
     const pageCount = Math.max(1, Math.ceil(items.length / 6));
     this.shopPage = Math.min(this.shopPage, pageCount - 1);

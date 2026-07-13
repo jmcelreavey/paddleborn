@@ -8,6 +8,7 @@
     "assets:build": "node tools/prepare-lora-sources.mjs && node tools/build-pixel-atlas.mjs && node tools/build-kenney-fx-atlas.mjs",
     "assets:prepare-lora": "node tools/prepare-lora-sources.mjs",
     "assets:kenney": "node tools/sync-kenney-assets.mjs && node tools/build-kenney-fx-atlas.mjs",
+    "sprites:grok": "node tools/generate-grok-sprites.mjs",
     "build": "vite build",
     "check-assets": "node tools/check-devvit-assets.mjs",
     "deploy": "npm run type-check && npm run lint && npm run check-assets && devvit upload",

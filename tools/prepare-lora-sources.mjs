@@ -117,6 +117,18 @@ function ensureBobFrame(baseKey) {
   return 1;
 }
 
+/**
+ * Force idle_1 = frame0. AI often ships dual-subject storyboards as `_1`; looping
+ * those makes orbs/pets flicker as twins. Prefer a static duplicate over a bad pair.
+ */
+function forceBobFrameFromIdle(baseKey) {
+  const base = new URL(`${baseKey}.png`, LORA_DIR);
+  const bob = new URL(`${baseKey}_1.png`, LORA_DIR);
+  if (!existsSync(base)) return 0;
+  copyFileSync(base, bob);
+  return 1;
+}
+
 for (const file of readdirSync(LORA_DIR)) {
   if (!file.endsWith('.png')) continue;
   const stem = file.replace(/\.png$/, '');
@@ -140,6 +152,11 @@ for (const file of readdirSync(LORA_DIR)) {
     && stem.endsWith('_idle')
   ) {
     synced += ensureBobFrame(stem);
+  }
+  // Familiars: always overwrite idle_1 from frame0 — dual-panel `_1` storyboards
+  // survived earlier "copy if missing" and still flickered on the perch.
+  if (stem.startsWith('familiar_') && stem.endsWith('_idle') && !stem.includes('_idle_1')) {
+    synced += forceBobFrameFromIdle(stem);
   }
 }
 

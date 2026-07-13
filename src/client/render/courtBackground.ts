@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { DAILY_EXCLUSIVES } from '../../shared/dailyExclusives';
 import { COURT_SKINS } from '../../shared/items';
 import { resolveCourtSkin } from '../../shared/dailyExclusives';
 
@@ -12,8 +13,15 @@ export function courtPngPath(assetKey: string): string {
   return `assets/courts/${assetKey.replace(/\./g, '_')}.png`;
 }
 
-/** Shop + daily court asset keys that have full-res PNG plates in `public/assets/courts/`. */
-export const COURT_PNG_ASSET_KEYS: readonly string[] = Object.values(COURT_SKINS).map((court) => court.assetKey);
+/** Shop + daily exclusive court asset keys with full-res PNG plates in `public/assets/courts/`. */
+export const COURT_PNG_ASSET_KEYS: readonly string[] = [
+  ...new Set([
+    ...Object.values(COURT_SKINS).map((court) => court.assetKey),
+    ...Object.values(DAILY_EXCLUSIVES)
+      .filter((def) => def.kind === 'court' && def.court)
+      .map((def) => def.court!.assetKey),
+  ]),
+];
 
 export function preloadCourtTextures(scene: Phaser.Scene) {
   for (const assetKey of COURT_PNG_ASSET_KEYS) {

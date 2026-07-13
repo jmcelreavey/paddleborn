@@ -58,6 +58,30 @@ synced += syncDir('courts');
 synced += syncDir('daily_exclusive', (name) => name.replace(/\.png$/, ''));
 synced += syncDir('familiars', (name) => name.replace(/\.png$/, ''));
 
+const COURTS_OUT = new URL('../public/assets/courts/', import.meta.url);
+const FAMILIARS_OUT = new URL('../public/assets/familiars/', import.meta.url);
+mkdirSync(COURTS_OUT, { recursive: true });
+mkdirSync(FAMILIARS_OUT, { recursive: true });
+
+/** Hoist nested LoRA outputs (exclusives/, achievements/) to lora-sources root for atlas lookup. */
+function hoistSubdir(subdir) {
+  const srcDir = new URL(`${subdir}/`, LORA_DIR);
+  if (!existsSync(srcDir)) return 0;
+  let n = 0;
+  for (const file of readdirSync(srcDir)) {
+    if (!file.endsWith('.png')) continue;
+    const dest = new URL(file, LORA_DIR);
+    if (!existsSync(dest)) {
+      copyFileSync(new URL(file, srcDir), dest);
+      n += 1;
+    }
+  }
+  return n;
+}
+
+synced += hoistSubdir('exclusives');
+synced += hoistSubdir('achievements');
+
 /** Map LoRA output filenames → game-atlas frame keys (dots → underscores). */
 function atlasAlias(srcKey, destKey) {
   const src = new URL(`${srcKey}.png`, LORA_DIR);
@@ -91,6 +115,29 @@ for (const file of readdirSync(LORA_DIR)) {
     synced += ensureBobFrame(stem);
   }
 }
+
+/** Daily-exclusive familiar LoRA uses `familiar_daily_*` filenames; gameplay keys are `familiar.*`. */
+for (const [src, dest] of [
+  ['familiar_daily_garnetbat', 'familiar_garnetbat'],
+  ['familiar_daily_chambergeist', 'familiar_chambergeist'],
+]) {
+  synced += atlasAlias(src, dest);
+  synced += atlasAlias(`${src}_idle`, `${dest}_idle`);
+}
+
+function syncPublicPlates(prefix, outDir) {
+  let n = 0;
+  for (const file of readdirSync(LORA_DIR)) {
+    if (!file.startsWith(prefix) || !file.endsWith('.png')) continue;
+    if (file.includes('_idle')) continue;
+    copyFileSync(new URL(file, LORA_DIR), new URL(file, outDir));
+    n += 1;
+  }
+  return n;
+}
+
+synced += syncPublicPlates('court_', COURTS_OUT);
+synced += syncPublicPlates('familiar_', FAMILIARS_OUT);
 
 const CLIENT_EMBLEM = new URL('src/client/emblem.png', ROOT);
 

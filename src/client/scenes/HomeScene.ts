@@ -33,6 +33,7 @@ import {
 import { apiEquip, apiLeaderboard, apiPurchase, apiStartRun } from '../api';
 import { applyMenuCamera, bookLayout, panelContentSpacing, view, type BookLayout, type PanelContentSpacing } from '../layout';
 import { addMenuBackdrop } from '../render/menuBackdrop';
+import { addAtlasImage } from '../render/atlasFrame';
 import { addCourtPreview } from '../render/courtBackground';
 import { addMenuHeaderRule, addPaddlebornLogo, addCoinLabel, addPlayerStatus, centerLogoOnX } from '../render/brand';
 import { addUiText, fitUiTextWidth } from '../render/typography';
@@ -606,7 +607,7 @@ export class HomeScene extends Scene {
         image = addCourtPreview(this, court, x, y, size, 3, alpha);
       }
     } else if (frame.frame) {
-      image = this.add.image(x, y, 'game-atlas', frame.frame).setDisplaySize(size, size).setDepth(3).setAlpha(alpha);
+      image = addAtlasImage(this, x, y, frame.frame, size, 3).setAlpha(alpha);
     }
     if (!owned && image && !reducedMotion()) {
       this.tweens.add({ targets: image, alpha: { from: 0.45, to: 0.7 }, yoyo: true, repeat: -1, duration: 900, ease: 'Sine.InOut' });
@@ -794,7 +795,7 @@ export class HomeScene extends Scene {
       const court = COURT_SKINS[item.id] ?? resolveCourtSkin(item.id);
       if (court) return addCourtPreview(this, court, x, y, size, 2);
     }
-    return this.add.image(x, y, 'game-atlas', item.frame).setDisplaySize(size, size).setDepth(2);
+    return addAtlasImage(this, x, y, item.frame, size, 2);
   }
 
   private shopItems(profile: PlayerProfile): ShopDisplayItem[] {

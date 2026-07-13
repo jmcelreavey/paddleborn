@@ -157,7 +157,7 @@ api.get('/init', async (c) => {
       const guestRaw = await redis.get(profileKey(guestUserId));
       if (guestRaw) {
         const guestProfile = parseProfile(guestRaw, guestUserId, 'Guest');
-        profile = mergeGuestIntoProfile(profile, guestProfile);
+        profile = mergeGuestIntoProfile(profile, guestProfile, utcDate);
         await saveProfile(profile);
         await redis.del(profileKey(guestUserId));
         guestMerged = true;

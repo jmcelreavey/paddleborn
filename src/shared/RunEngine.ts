@@ -7,9 +7,11 @@ import {
   ENDURANCE_SHRINK_PER_ROUND,
   ENDURANCE_SHRINK_START_ROUND,
   HEAT_SCORE_WEIGHT,
+  MAX_BALLS,
   ROUND_POINTS_BASE,
   ROUND_POINTS_MAX,
   ROUND_POINTS_STEP,
+  STANDARD_RETIRE_MIN_ROUNDS,
 } from './constants';
 import { resolveBallSkin, resolveCourtSkin, resolveFamiliar, resolvePaddleSkin } from './dailyExclusives';
 import { BALL_SKINS, COURT_SKINS, FAMILIARS, PADDLE_SKINS, type BallSkin, type CourtSkin, type FamiliarDef, type PaddleSkin } from './items';
@@ -242,6 +244,40 @@ export class RunEngine {
     return this.gameOver || this.completed;
   }
 
+  /** Force a terminal state when the client hits MAX_RUN_TICKS. */
+  forceTimeout() {
+    if (this.isTerminal()) return;
+    this.gameOver = true;
+    this.waitingDraft = false;
+  }
+
+  /**
+   * Standard-mode cash-out from draft. Marks the run completed so submit/rewards settle cleanly.
+   * Daily expeditions must clear all acts — retirement is refused there.
+   */
+  retireRun() {
+    if (this.isTerminal() || this.mode !== 'standard') return false;
+    if (!this.waitingDraft || this.totalRoundsWon < STANDARD_RETIRE_MIN_ROUNDS) return false;
+    this.completed = true;
+    this.waitingDraft = false;
+    this.roundWon = false;
+    return true;
+  }
+
+  private isGlassCannonAct() {
+    return this.currentAct?.contract === 'glassCannon';
+  }
+
+  private canSpawnBall() {
+    return this.balls.length < MAX_BALLS;
+  }
+
+  private tryPushBall(ball: Ball) {
+    if (!this.canSpawnBall()) return false;
+    this.balls.push(ball);
+    return true;
+  }
+
   snapshot(): RunSnapshot {
     return {
       hp: this.hp,
@@ -365,7 +401,7 @@ export class RunEngine {
         this.boostBalls(1.45, 1.1, true);
         break;
       case 'shieldWard':
-        this.hasShield = true;
+        this.grantShield();
         break;
       case 'lunarSlow':
         this.slowmoTimer = 3;
@@ -390,16 +426,16 @@ export class RunEngine {
         this.aiFocusTimer = 0;
         break;
       case 'coalWard':
-        this.hasShield = true;
+        this.grantShield();
         this.growTimer = 3;
         break;
       case 'dewSplit':
-        if (this.balls[0]) {
+        if (this.balls[0] && this.canSpawnBall()) {
           const ball = this.balls[0];
-          this.balls.push({ x: ball.x, y: ball.y, vx: -ball.vx, vy: ball.vy * 0.85, r: 6, owner: 'player' });
+          this.tryPushBall({ x: ball.x, y: ball.y, vx: -ball.vx, vy: ball.vy * 0.85, r: 6, owner: 'player' });
           this.multiballUses += 1;
           this.waitingForBall = false;
-        } else {
+        } else if (this.balls.length === 0) {
           this.spawnHelperBall(y);
         }
         break;
@@ -444,7 +480,7 @@ export class RunEngine {
         this.growTimer = 5;
         break;
       case 'murkPhase':
-        this.hasShield = true;
+        this.grantShield();
         this.slowmoTimer = 2.4;
         break;
       case 'nibbleBoost':
@@ -472,11 +508,12 @@ export class RunEngine {
         this.shrinkAi(3);
         break;
       case 'spindleBind':
-        this.hasShield = true;
+        this.grantShield();
         this.shrinkAi(3);
         break;
       case 'scrollDuplicate':
         for (const ball of [...this.balls]) {
+          if (!this.canSpawnBall()) break;
           this.balls.push({
             x: ball.x,
             y: ball.y + (this.rng.next() - 0.5) * 16,
@@ -489,11 +526,18 @@ export class RunEngine {
         if (this.balls.length > 0) this.waitingForBall = false;
         break;
       case 'taxDrain':
-        if (this.rivalPoints > 0) this.rivalPoints -= 1;
-        else this.coins += Math.round(15 * (1 + this.stack('greedy') * 0.3));
+        // Rival hits are attribution (death copy + Taxwisp fodder), not a race to pointsNeeded.
+        // Draining one undoes the ledger mark and refunds a scratch when possible.
+        if (this.rivalPoints > 0) {
+          this.rivalPoints -= 1;
+          if (this.hp < this.maxHp && !this.isGlassCannonAct()) this.hp += 1;
+          else this.coins += Math.round(10 * (1 + this.stack('greedy') * 0.3));
+        } else {
+          this.coins += Math.round(15 * (1 + this.stack('greedy') * 0.3));
+        }
         break;
       case 'lienLock':
-        this.hasShield = true;
+        this.grantShield();
         this.rallyHeat = Math.min(12, this.rallyHeat + 2);
         break;
       case 'clerkServe':
@@ -527,14 +571,14 @@ export class RunEngine {
   }
 
   private spawnHelperBall(y: number, vySpread = 1) {
-    this.balls.push({
+    if (!this.tryPushBall({
       x: this.player.x + 30,
       y,
       vx: this.ballSpeed * 1.25,
       vy: (this.rng.next() - 0.5) * this.ballSpeed * vySpread,
       r: 7,
       owner: 'player',
-    });
+    })) return;
     this.waitingForBall = false;
   }
 
@@ -545,9 +589,30 @@ export class RunEngine {
     }
     if (ensureBall && this.balls.length === 0) {
       const y = this.player.y + this.player.h / 2;
-      this.balls.push({ x: this.player.x + 30, y, vx: this.ballSpeed * vxMult, vy: 0, r: 8, owner: 'player' });
+      this.tryPushBall({ x: this.player.x + 30, y, vx: this.ballSpeed * vxMult, vy: 0, r: 8, owner: 'player' });
       this.waitingForBall = false;
     }
+  }
+
+  /** Shields are banned on Glass Cannon — one scratch means one scratch. */
+  private grantShield() {
+    if (this.isGlassCannonAct()) return false;
+    this.hasShield = true;
+    return true;
+  }
+
+  private tryHeal(amount = 1): 'healed' | 'coins' | 'blocked' {
+    if (this.isGlassCannonAct()) {
+      // Glass Cannon caps at 1 HP; heals convert to coin so pickups aren't dead.
+      this.coins += Math.round(15 * (1 + this.stack('greedy') * 0.3));
+      return 'coins';
+    }
+    if (this.hp < this.maxHp) {
+      this.hp = Math.min(this.maxHp, this.hp + amount);
+      return 'healed';
+    }
+    this.coins += Math.round(15 * (1 + this.stack('greedy') * 0.3));
+    return 'coins';
   }
 
   private shrinkAi(duration: number) {
@@ -643,13 +708,18 @@ export class RunEngine {
     this.maxHp = this.cfg.baseHp + (this.cfg.upgrades.startHp ?? 0) + this.stack('tanky');
     if (healForNewTank && this.maxHp > previousMaxHp) this.hp += this.maxHp - previousMaxHp;
     this.hp = Math.min(this.hp, this.maxHp);
+    if (this.isGlassCannonAct()) {
+      this.maxHp = 1;
+      this.hp = Math.min(this.hp, 1);
+      this.hasShield = false;
+    }
     this.ballSpeed = (5 + this.totalRoundsWon * 0.4) * (1 - this.stack('slowBall') * 0.08);
     this.aiSpeed = 3.5 + this.totalRoundsWon * 0.35;
     this.aiError = Math.max(15, 90 - this.totalRoundsWon * 6);
     // Second lever: once aim error floors, the AI starts predicting the ball's crossing point.
     this.aiPredict = Math.min(1, Math.max(0, this.totalRoundsWon - AI_PREDICT_START_ROUND) * AI_PREDICT_PER_ROUND);
     if (this.stack('secondWind') > 0 && !this.secondWindGranted) {
-      this.hasShield = true;
+      this.grantShield();
       this.secondWindGranted = true;
     }
     this.ai.h = this.currentAct?.enemyArchetype === 'warden' ? 95 : 80;
@@ -753,15 +823,19 @@ export class RunEngine {
       const gateA = { x: 280, y: 120 };
       const gateB = { x: 520, y: 380 };
       if (this.warpTimer === 0) {
-        const ball = this.balls[0];
-        if (ball && Math.hypot(ball.x - gateA.x, ball.y - gateA.y) < 24) {
-          ball.x = gateB.x;
-          ball.y = gateB.y;
-          this.warpTimer = 1;
-        } else if (ball && Math.hypot(ball.x - gateB.x, ball.y - gateB.y) < 24) {
-          ball.x = gateA.x;
-          ball.y = gateA.y;
-          this.warpTimer = 1;
+        for (const ball of this.balls) {
+          if (Math.hypot(ball.x - gateA.x, ball.y - gateA.y) < 24) {
+            ball.x = gateB.x;
+            ball.y = gateB.y;
+            this.warpTimer = 1;
+            break;
+          }
+          if (Math.hypot(ball.x - gateB.x, ball.y - gateB.y) < 24) {
+            ball.x = gateA.x;
+            ball.y = gateA.y;
+            this.warpTimer = 1;
+            break;
+          }
         }
       }
     }
@@ -794,9 +868,17 @@ export class RunEngine {
 
     if (this.currentAct?.enemyArchetype === 'splitter') {
       this.splitterTimer -= dt;
-      if (this.splitterTimer <= 0 && this.balls.length === 1) {
-        const ball = this.balls[0];
-        if (ball) this.balls.push({ x: ball.x, y: ball.y, vx: -Math.abs(ball.vx), vy: -ball.vy, r: 6 });
+      // Splitter adds one ball from the lead threat when under the ball cap (multiball-aware).
+      if (this.splitterTimer <= 0 && this.canSpawnBall() && this.balls.length >= 1) {
+        const threats = this.balls.filter((ball) => ball.vx > 0);
+        const ball = threats.length > 0
+          ? threats.reduce((best, candidate) => (candidate.x > best.x ? candidate : best))
+          : this.balls[0];
+        if (ball) {
+          this.tryPushBall({ x: ball.x, y: ball.y, vx: -Math.abs(ball.vx), vy: -ball.vy, r: 6, owner: ball.owner });
+        }
+        this.splitterTimer = 6;
+      } else if (this.splitterTimer <= 0) {
         this.splitterTimer = 6;
       }
     }
@@ -852,12 +934,17 @@ export class RunEngine {
     if (this.hasShield) {
       this.hasShield = false;
       this.shieldBreaks += 1;
+      // Glass Cannon: shield should never be active, but if somehow present, still fail the contract.
+      if (this.isGlassCannonAct()) {
+        this.failedGlassCannon = true;
+        this.gameOver = true;
+      }
     } else {
       this.hp -= 1;
       this.roundDamageTaken = true;
       this.actDamageTaken = true;
       this.winStreak = 0;
-      if (this.currentAct?.contract === 'glassCannon') {
+      if (this.isGlassCannonAct()) {
         this.failedGlassCannon = true;
         this.gameOver = true;
       }
@@ -946,8 +1033,10 @@ export class RunEngine {
   }
 
   private prepareCurrentAct() {
-    if (this.currentAct?.contract !== 'glassCannon') return;
-    this.hp = Math.min(this.hp, 1);
+    if (!this.isGlassCannonAct()) return;
+    // One HP, no shield — heals/shields mid-act are converted or blocked so the contract stays honest.
+    this.maxHp = 1;
+    this.hp = 1;
     this.hasShield = false;
   }
 
@@ -957,7 +1046,13 @@ export class RunEngine {
   }
 
   private spawnBall() {
-    this.balls.push({ x: COURT_WIDTH / 2, y: COURT_HEIGHT / 2 + (this.rng.next() - 0.5) * 80, vx: this.rng.next() < 0.5 ? -this.ballSpeed : this.ballSpeed, vy: (this.rng.next() - 0.5) * 3, r: 8 });
+    this.tryPushBall({
+      x: COURT_WIDTH / 2,
+      y: COURT_HEIGHT / 2 + (this.rng.next() - 0.5) * 80,
+      vx: this.rng.next() < 0.5 ? -this.ballSpeed : this.ballSpeed,
+      vy: (this.rng.next() - 0.5) * 3,
+      r: 8,
+    });
   }
 
   private spawnPowerUps(dt: number) {
@@ -1023,19 +1118,21 @@ export class RunEngine {
   private applyPowerUp(type: PowerUpType, owner: Combatant = 'player'): Pick<CritterCollection, 'label' | 'tone'> {
     if (owner === 'ai') return this.applyPowerUpToAI(type);
     if (type === 'grow') this.growTimer = 6;
-    if (type === 'multiball' && this.balls[0]) {
+    if (type === 'multiball' && this.balls[0] && this.canSpawnBall()) {
       const ball = this.balls[0];
-      this.balls.push({ x: ball.x, y: ball.y, vx: -ball.vx, vy: ball.vy * 0.8, r: 6 });
+      this.tryPushBall({ x: ball.x, y: ball.y, vx: -ball.vx, vy: ball.vy * 0.8, r: 6, owner: ball.owner });
       this.multiballUses += 1;
     }
     if (type === 'slowmo') this.slowmoTimer = 4;
-    if (type === 'shield') this.hasShield = true;
-    if (type === 'heart') {
-      if (this.hp < this.maxHp) {
-        this.hp += 1;
-        return { label: '+1 HP', tone: 'buff' };
+    if (type === 'shield') {
+      if (!this.grantShield()) {
+        this.coins += Math.round(15 * (1 + this.stack('greedy') * 0.3));
+        return { label: '+COINS', tone: 'neutral' };
       }
-      this.coins += Math.round(15 * (1 + this.stack('greedy') * 0.3));
+    }
+    if (type === 'heart') {
+      const outcome = this.tryHeal(1);
+      if (outcome === 'healed') return { label: '+1 HP', tone: 'buff' };
       return { label: '+COINS', tone: 'neutral' };
     }
     const labels: Record<Exclude<PowerUpType, 'heart'>, Pick<CritterCollection, 'label' | 'tone'>> = {
@@ -1056,9 +1153,9 @@ export class RunEngine {
       this.clamp(this.ai);
       return { label: 'ENEMY GROW', tone: 'debuff' };
     }
-    if (type === 'multiball' && this.balls[0]) {
+    if (type === 'multiball' && this.balls[0] && this.canSpawnBall()) {
       const ball = this.balls[0];
-      this.balls.push({ x: ball.x, y: ball.y, vx: -Math.abs(ball.vx || this.ballSpeed), vy: ball.vy * 0.8, r: 6, owner: 'ai' });
+      this.tryPushBall({ x: ball.x, y: ball.y, vx: -Math.abs(ball.vx || this.ballSpeed), vy: ball.vy * 0.8, r: 6, owner: 'ai' });
       return { label: 'ENEMY SPLIT', tone: 'debuff' };
     }
     this.aiShield = true;
@@ -1079,11 +1176,8 @@ export class RunEngine {
       return { label: 'FASTER!', tone: 'debuff' };
     }
     if (type === 'fairy') {
-      if (this.hp < this.maxHp) {
-        this.hp += 1;
-        return { label: '+1 HP', tone: 'buff' };
-      }
-      this.coins += 20;
+      const outcome = this.tryHeal(1);
+      if (outcome === 'healed') return { label: '+1 HP', tone: 'buff' };
       return { label: '+20 COIN', tone: 'neutral' };
     }
     return this.applyBlobEffect();
@@ -1109,9 +1203,9 @@ export class RunEngine {
       this.coins += 25;
       return { label: '+25 COIN', tone: 'buff' };
     }
-    if (roll === 1 && this.balls[0]) {
+    if (roll === 1 && this.balls[0] && this.canSpawnBall()) {
       const ball = this.balls[0];
-      this.balls.push({ x: ball.x, y: ball.y, vx: ball.vx, vy: -ball.vy, r: 6 });
+      this.tryPushBall({ x: ball.x, y: ball.y, vx: ball.vx, vy: -ball.vy, r: 6, owner: ball.owner });
       return { label: 'SPLIT', tone: 'buff' };
     }
     if (roll === 2) {

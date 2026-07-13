@@ -134,7 +134,7 @@ export const EXPANDED_FAMILIARS: Record<string, FamiliarDef> = Object.fromEntrie
 /** Daily-exclusive-only familiars (price -1, not in coin shop). */
 export const EXCLUSIVE_ONLY_FAMILIARS: Record<string, FamiliarDef> = {
   scrollimp: familiar('scrollimp', 'Scrollimp', -1, 'scrollDuplicate', 'Duplicates every ball with hostile copies.', '#fef3c7'),
-  taxwisp: familiar('taxwisp', 'Taxwisp', -1, 'taxDrain', 'Deducts a rival point or mails you a rebate.', '#a5f3fc'),
+  taxwisp: familiar('taxwisp', 'Taxwisp', -1, 'taxDrain', 'Clears a rival hit (refunds a scratch) or mails a rebate.', '#a5f3fc'),
   lienling: familiar('lienling', 'Lienling', -1, 'lienLock', 'Blocks one loss and seizes Rally Heat.', '#fca5a5'),
   clerkowl: familiar('clerkowl', 'Clerkowl', -1, 'clerkServe', 'Forces an immediate serve when dockets stall.', '#e2e8f0'),
   garnetbat: familiar('garnetbat', 'Garnetbat', -1, 'garnetRush', 'Charges balls and swells your paddle.', '#fb7185'),

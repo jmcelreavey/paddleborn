@@ -79,7 +79,8 @@ export type RunInputEvent =
   | { tick: number; type: 'target'; targetY: number }
   | { tick: number; type: 'slow'; active: boolean }
   | { tick: number; type: 'familiar' }
-  | { tick: number; type: 'perk'; perkId: string };
+  | { tick: number; type: 'perk'; perkId: string }
+  | { tick: number; type: 'retire' };
 
 export interface RunTrace {
   version: number;

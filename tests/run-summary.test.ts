@@ -91,7 +91,7 @@ test('failureAttribution names the scoring enemy', () => {
     hp: 0,
   });
   assert.ok(line);
-  assert.match(line, /Splitter scored 3 past you/);
+  assert.match(line, /Splitter landed 3 hits past you/);
   assert.match(line, /Contract \(Survivor\) still unpaid/);
 });
 

@@ -74,7 +74,7 @@ export const CONTRACTS: Record<ContractId, CardMeta<ContractId>> = {
   glassCannon: {
     id: 'glassCannon',
     name: 'Glass Cannon',
-    summary: 'Win the act on a single HP. High risk, higher entertainment value.',
+    summary: 'Clear the act on one HP. No shields, no heals — one scratch ends you.',
   },
 };
 

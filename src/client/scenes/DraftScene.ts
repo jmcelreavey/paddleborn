@@ -1,4 +1,5 @@
 import { Scene } from 'phaser';
+import { STANDARD_RETIRE_MIN_ROUNDS } from '../../shared/constants';
 import { perkById } from '../../shared/perks';
 import { applyMenuCamera, menuPanel, panelContentSpacing, view } from '../layout';
 import { addMenuBackdrop } from '../render/menuBackdrop';
@@ -25,7 +26,9 @@ export class DraftScene extends Scene {
     const buttonW = Math.min(520, panel.width - spacing.insetX * 2);
     const buttonH = 58;
     const descGap = spacing.lineGap;
-    const contractLine = runtime.engine.snapshot().contractCompleted;
+    const snapshot = runtime.engine.snapshot();
+    const contractLine = snapshot.contractCompleted;
+    const canRetire = runtime.mode === 'standard' && snapshot.totalRoundsWon >= STANDARD_RETIRE_MIN_ROUNDS;
 
     addModernPanel(this, panel.cx, panel.cy, panel.width, panel.height);
     addUiText(this, panel.cx, panel.top + spacing.insetY + 26, 'PICK YOUR POISON', 'display', { color: PIXEL.gold }).setOrigin(0.5).setDepth(2);
@@ -48,9 +51,10 @@ export class DraftScene extends Scene {
       descProbe.destroy();
       return { perkId, perk, blockH: buttonH + descGap + descH };
     }).filter((entry) => entry.perk);
+    const retireH = canRetire ? 48 + spacing.blockGap : 0;
     const stackH = optionBlocks.reduce((sum, entry, index) => sum + entry.blockH + (index > 0 ? gap : 0), 0);
     const footerHintH = 28;
-    const stackTop = headerBottom + Math.max(spacing.blockGap, (panel.bottom - headerBottom - stackH - footerHintH) / 2);
+    const stackTop = headerBottom + Math.max(spacing.blockGap, (panel.bottom - headerBottom - stackH - retireH - footerHintH) / 2);
     let y = stackTop;
     for (const entry of optionBlocks) {
       const perk = entry.perk!;
@@ -70,7 +74,16 @@ export class DraftScene extends Scene {
       }).setOrigin(0.5, 0).setDepth(2);
       y += entry.blockH + gap;
     }
-    addUiText(this, panel.cx, panel.bottom - spacing.insetY, 'Tap a perk to continue', 'micro', {
+    if (canRetire) {
+      addModernButton(this, panel.cx, y + 22, 'BANK THE HAUL', () => {
+        if (runtime.retireRun()) this.scene.start('ResultScene');
+      }, false, {
+        width: Math.min(280, buttonW),
+        height: 44,
+        touchFriendly: v.portrait || window.innerWidth < 600,
+      });
+    }
+    addUiText(this, panel.cx, panel.bottom - spacing.insetY, canRetire ? 'Pick a perk, or bank the haul to cash out' : 'Tap a perk to continue', 'micro', {
       color: '#64748b',
       align: 'center',
       maxWidth: buttonW,

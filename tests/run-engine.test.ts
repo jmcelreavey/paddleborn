@@ -465,3 +465,63 @@ test('a completed daily run receives the configured completion reward', () => {
   assert.equal(rewards.runCompletion, 120);
   assert.equal(rewards.firstClearBonus, 100);
 });
+
+test('Glass Cannon blocks shields and converts heals to coin', () => {
+  const expedition = buildDailyExpedition('2026-07-12');
+  const firstAct = expedition.acts[0];
+  if (!firstAct) throw new Error('Expected a first daily act');
+  expedition.acts[0] = { ...firstAct, contract: 'glassCannon' };
+  const engine = new RunEngine({ ...config('mossbit'), mode: 'daily', expedition });
+  assert.equal(engine.snapshot().maxHp, 1);
+  assert.equal(engine.snapshot().hp, 1);
+
+  const shield = Reflect.get(engine, 'applyPowerUp').call(engine, 'shield');
+  assert.equal(engine.snapshot().hasShield, false);
+  assert.equal(shield.label, '+COINS');
+
+  const beforeCoins = engine.snapshot().coins;
+  Reflect.get(engine, 'applyPowerUp').call(engine, 'heart');
+  assert.equal(engine.snapshot().hp, 1);
+  assert.equal(engine.snapshot().maxHp, 1);
+  assert.ok(engine.snapshot().coins > beforeCoins);
+});
+
+test('multiball respects MAX_BALLS cap', () => {
+  const engine = new RunEngine(config('wispit'));
+  Reflect.set(engine, 'waitingForBall', false);
+  Reflect.set(engine, 'balls', [
+    { x: 400, y: 250, vx: 5, vy: 1, r: 8 },
+    { x: 410, y: 240, vx: -4, vy: -1, r: 6 },
+    { x: 390, y: 260, vx: 3, vy: 2, r: 6 },
+    { x: 420, y: 230, vx: -2, vy: 1, r: 6 },
+  ]);
+  Reflect.get(engine, 'applyPowerUp').call(engine, 'multiball');
+  assert.equal(engine.getRenderable().balls.length, 4);
+});
+
+test('standard runs can retire from draft after enough rounds', () => {
+  const engine = new RunEngine(config('mossbit'));
+  Reflect.set(engine, 'waitingDraft', true);
+  Reflect.set(engine, 'totalRoundsWon', 3);
+  assert.equal(engine.retireRun(), true);
+  assert.equal(engine.snapshot().completed, true);
+  assert.equal(engine.isTerminal(), true);
+});
+
+test('warpGates teleport any active ball, not only balls[0]', () => {
+  const expedition = buildDailyExpedition('2026-07-12');
+  const firstAct = expedition.acts[0];
+  if (!firstAct) throw new Error('Expected a first daily act');
+  expedition.acts[0] = { ...firstAct, arenaRule: 'warpGates' };
+  const engine = new RunEngine({ ...config('mossbit'), mode: 'daily', expedition });
+  Reflect.set(engine, 'waitingForBall', false);
+  Reflect.set(engine, 'warpTimer', 0);
+  Reflect.set(engine, 'balls', [
+    { x: 100, y: 100, vx: 3, vy: 1, r: 8 },
+    { x: 280, y: 120, vx: -3, vy: 0, r: 6 },
+  ]);
+  Reflect.get(engine, 'tickDailyArena').call(engine, 0);
+  const balls = engine.getRenderable().balls;
+  assert.equal(balls[1]?.x, 520);
+  assert.equal(balls[1]?.y, 380);
+});

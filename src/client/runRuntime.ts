@@ -1,4 +1,4 @@
-import { RUN_TICK_MS, RUN_TRACE_VERSION } from '../shared/constants';
+import { RUN_TICK_MS, RUN_TRACE_VERSION, MAX_RUN_TICKS } from '../shared/constants';
 import { RunEngine, type RunConfig } from '../shared/RunEngine';
 import type { RunInputEvent, RunMode, RunTrace } from '../shared/types';
 
@@ -23,6 +23,11 @@ export class ClientRunRuntime {
     if (this.engine.isTerminal() || this.engine.snapshot().waitingDraft) return;
     this.accumulatorMs += Math.min(deltaMs, 100);
     while (this.accumulatorMs >= RUN_TICK_MS) {
+      if (this.tick >= MAX_RUN_TICKS - 1) {
+        this.engine.forceTimeout();
+        this.accumulatorMs = 0;
+        return;
+      }
       this.applyPendingTarget();
       this.engine.update(RUN_TICK_MS / 1000, this.slowActive);
       this.accumulatorMs -= RUN_TICK_MS;
@@ -57,6 +62,12 @@ export class ClientRunRuntime {
   choosePerk(perkId: string) {
     if (!this.engine.choosePerk(perkId)) return false;
     this.record({ tick: this.tick, type: 'perk', perkId });
+    return true;
+  }
+
+  retireRun() {
+    if (!this.engine.retireRun()) return false;
+    this.record({ tick: this.tick, type: 'retire' });
     return true;
   }
 

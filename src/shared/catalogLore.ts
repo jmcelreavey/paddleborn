@@ -92,8 +92,8 @@ export const POWERUP_LORE: Record<PowerUpType, string> = {
   grow: 'Bulks your paddle for six seconds.',
   multiball: 'Splits the rally into a twin ball on contact.',
   slowmo: 'Bends rally time for four seconds. Read the bounce.',
-  shield: 'Eats your next lost point. One free mistake.',
-  heart: 'Restores one HP, or pays coin if you are already full.',
+  shield: 'Eats your next lost point. One free mistake. Banned on Glass Cannon.',
+  heart: 'Restores one HP, or pays coin if you are already full. Glass Cannon converts heals to coin.',
 };
 
 /** In-run creature orbs — descriptions match RunEngine effects. */

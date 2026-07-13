@@ -212,7 +212,7 @@ export const DAILY_EXCLUSIVE_SUMMARIES: Record<DailyExclusiveId, { name: string;
   'daily.exclusive.ledgerbat': { kind: 'familiar', name: 'Ledgerbat', summary: 'Spits spare balls when the audit fails.' },
   'daily.exclusive.gavelkin': { kind: 'familiar', name: 'Gavelkin', summary: 'Tiny judge. Zero tolerance for lost points.' },
   'daily.exclusive.scrollimp': { kind: 'familiar', name: 'Scrollimp', summary: 'Spits backup balls when clauses misfire.' },
-  'daily.exclusive.taxwisp': { kind: 'familiar', name: 'Taxwisp', summary: 'Steals a rival point or mails you a rebate.' },
+  'daily.exclusive.taxwisp': { kind: 'familiar', name: 'Taxwisp', summary: 'Clears a rival hit (refunds a scratch) or mails a rebate.' },
   'daily.exclusive.lienling': { kind: 'familiar', name: 'Lienling', summary: 'Blocks one loss, then attaches interest.' },
   'daily.exclusive.clerkowl': { kind: 'familiar', name: 'Clerkowl', summary: 'Adds balls when the queue overflows.' },
   'daily.exclusive.garnetbat': { kind: 'familiar', name: 'Garnetbat', summary: 'Charges balls with compound speed.' },

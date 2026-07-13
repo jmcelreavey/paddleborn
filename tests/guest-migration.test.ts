@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { exclusiveOwned, featuredDailyExclusive } from '../src/shared/dailyExclusives.ts';
 import { defaultProfile, mergeGuestIntoProfile } from '../src/server/services/profile.ts';
 
 test('mergeGuestIntoProfile unions cosmetics and sums economy stats', () => {
@@ -54,4 +55,18 @@ test('mergeGuestIntoProfile keeps registered equipment when account already has 
   assert.equal(merged.coins, 120);
   assert.equal(merged.equippedBall, 'plasma');
   assert.ok(merged.ownedBalls.includes('comet'));
+});
+
+test('mergeGuestIntoProfile re-grants today exclusive after guest clear', () => {
+  const utcDate = '2026-07-13';
+  const registered = defaultProfile('player', 'player');
+  const guest = {
+    ...defaultProfile('guest:guest_00000000-0000-4000-8000-000000000003', 'Guest'),
+    lastDailyClearDate: utcDate,
+    dailyClearStreak: 1,
+  };
+
+  const merged = mergeGuestIntoProfile(registered, guest, utcDate);
+  const featured = featuredDailyExclusive(utcDate);
+  assert.ok(exclusiveOwned(merged, featured), 'guest clear should unlock today exclusive on login');
 });

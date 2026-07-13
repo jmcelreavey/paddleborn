@@ -57,6 +57,7 @@ function isValidEvent(event: unknown) {
   if (value.type === 'target') return typeof value.targetY === 'number' && Number.isFinite(value.targetY) && value.targetY >= 0 && value.targetY <= 500;
   if (value.type === 'slow') return typeof value.active === 'boolean';
   if (value.type === 'familiar') return true;
+  if (value.type === 'retire') return true;
   return value.type === 'perk' && typeof value.perkId === 'string' && value.perkId.length > 0 && value.perkId.length < 64;
 }
 
@@ -76,6 +77,9 @@ function applyEvent(engine: RunEngine, event: RunInputEvent, setSlow: (active: b
   if (event.type === 'familiar') {
     if (!engine.activateFamiliar()) return 'Invalid familiar activation';
     return null;
+  }
+  if (event.type === 'retire') {
+    return engine.retireRun() ? null : 'Invalid retire';
   }
   return engine.choosePerk(event.perkId) ? null : 'Invalid perk choice';
 }

@@ -25,7 +25,7 @@ import {
   ALL_CONTRACTS,
   ALL_ENEMY_ARCHETYPES,
 } from '../../shared/achievements';
-import { isExclusiveInventoryId, resolveBallSkin, resolveCourtSkin, resolveFamiliar, resolvePaddleSkin } from '../../shared/dailyExclusives';
+import { isExclusiveInventoryId, resolveBallSkin, resolveCourtSkin, resolveFamiliar, resolvePaddleSkin, tryGrantDailyExclusive } from '../../shared/dailyExclusives';
 import { GUEST_PROFILE_TTL_MS, isGuestUserId } from '../../shared/guest';
 
 const PROFILE_PREFIX = 'profile:';
@@ -133,9 +133,9 @@ function shouldAdoptGuestEquipment(profile: PlayerProfile): boolean {
 }
 
 /** Fold a guest session into a registered Reddit profile on first login. */
-export function mergeGuestIntoProfile(registered: PlayerProfile, guest: PlayerProfile): PlayerProfile {
+export function mergeGuestIntoProfile(registered: PlayerProfile, guest: PlayerProfile, utcDate?: string): PlayerProfile {
   const adoptGuestEquipment = shouldAdoptGuestEquipment(registered);
-  return {
+  let merged: PlayerProfile = {
     ...registered,
     coins: registered.coins + guest.coins,
     ownedPaddles: mergeUnique(registered.ownedPaddles, guest.ownedPaddles),
@@ -159,6 +159,11 @@ export function mergeGuestIntoProfile(registered: PlayerProfile, guest: PlayerPr
     dailyEnemyClears: mergeUnique(registered.dailyEnemyClears, guest.dailyEnemyClears),
     dailyContractClears: mergeUnique(registered.dailyContractClears, guest.dailyContractClears),
   };
+  // Guests can't claim exclusives mid-session. If they cleared today's curse, grant on login.
+  if (utcDate && guest.lastDailyClearDate === utcDate) {
+    merged = tryGrantDailyExclusive(merged, utcDate, true).profile;
+  }
+  return merged;
 }
 
 export function guestProfileExpiration(): Date {

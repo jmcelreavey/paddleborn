@@ -21,8 +21,13 @@ export const HEAT_SCORE_WEIGHT = 3;
 
 export const RUN_SESSION_TTL_MS = 45 * 60 * 1000;
 export const RUN_TICK_MS = 1000 / 60;
-export const MAX_RUN_TICKS = 54_000;
+/** ~30 min at 60fps — endurance runs must force-terminal before this or submit rejects. */
+export const MAX_RUN_TICKS = 108_000;
 export const MAX_RUN_TRACE_EVENTS = 15_000;
+/** Hard cap on simultaneous balls (powerup / splitter / familiar helpers). */
+export const MAX_BALLS = 4;
+/** Standard runs may cash out from draft after this many round wins. */
+export const STANDARD_RETIRE_MIN_ROUNDS = 3;
 export const RUN_TRACE_VERSION = 1;
 export const LEADERBOARD_LIMIT = 25;
 

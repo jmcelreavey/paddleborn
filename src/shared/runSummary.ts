@@ -32,7 +32,7 @@ export function failureAttribution(ctx: RunSummaryContext): string | null {
     ? ` Contract (${contract}) still unpaid.`
     : '';
 
-  return `${enemy} scored ${rivalPoints} past you. HP ran out.${contractNote}`;
+  return `${enemy} landed ${rivalPoints} hit${rivalPoints === 1 ? '' : 's'} past you. HP ran out.${contractNote}`;
 }
 
 export function nextObjectiveHint(

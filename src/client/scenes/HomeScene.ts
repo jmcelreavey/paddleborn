@@ -9,6 +9,8 @@ import {
   exclusiveOwned,
   secondsUntilRotation,
   resolveCourtSkin,
+  resolveBallSkin,
+  resolvePaddleSkin,
   type DailyExclusiveDef,
   type DailyExclusiveId,
 } from '../../shared/dailyExclusives';
@@ -86,6 +88,7 @@ export class HomeScene extends Scene {
   private category: ShopCategory = 'paddle';
   private selectedItemId: string | null = null;
   private shopPage = 0;
+  private ownedOnly = false;
   private busy = false;
   private transitioning = false;
   private errorMessage: string | null = null;
@@ -256,10 +259,11 @@ export class HomeScene extends Scene {
     hasError: boolean,
     profile: PlayerProfile,
   ) {
-    const menuButtonHeight = 54;
-    const menuButtonGap = 12;
+    const primaryH = 56;
+    const primaryGap = 12;
+    const chipH = 36;
     const headerBlock = this.portraitHeaderHeight(profile);
-    const menuBlock = 5 * menuButtonHeight + 4 * menuButtonGap;
+    const menuBlock = 2 * primaryH + primaryGap + 10 + chipH;
     const footerBlock = (hasError ? 30 : 0) + 42 + 20;
     const gaps = this.portraitSectionGap * 2 + (hasToday ? this.portraitSectionGap : 0);
     const fixed = headerBlock + menuBlock + footerBlock + gaps;
@@ -285,10 +289,11 @@ export class HomeScene extends Scene {
     todaySectionH: number,
     profile: PlayerProfile,
   ) {
-    const menuButtonHeight = 54;
-    const menuButtonGap = 12;
+    const primaryH = 56;
+    const primaryGap = 12;
+    const chipH = 36;
     const headerBlock = this.portraitHeaderHeight(profile);
-    const menuBlock = 5 * menuButtonHeight + 4 * menuButtonGap;
+    const menuBlock = 2 * primaryH + primaryGap + 10 + chipH;
     const todayCardH = hasToday ? todaySectionH : 0;
     const footerBlock = (hasError ? 30 : 0) + 42 + 20;
     const gaps = this.portraitSectionGap * 2;
@@ -297,11 +302,12 @@ export class HomeScene extends Scene {
       total: headerBlock + lowerBlock,
       headerBlock,
       lowerBlock,
-      menuButtonHeight,
-      menuButtonGap,
+      menuButtonHeight: primaryH,
+      menuButtonGap: primaryGap,
       sectionGap: this.portraitSectionGap,
       todaySectionH,
       todayCardH,
+      chipH,
     };
   }
 
@@ -443,18 +449,24 @@ export class HomeScene extends Scene {
     const lowerCenterY = lowerTop + metrics.lowerBlock / 2;
     addMenuColumnSurface(this, centerX, lowerCenterY, buttonWidth + 28, metrics.lowerBlock);
 
-    const destinations = [
-      ['Descend', () => this.startRun('standard')],
-      ["Today's curse", () => this.startRun('daily')],
-      ['Armory', () => this.turnPage(() => { this.mode = 'shop'; this.selectedItemId = null; this.shopPage = 0; })],
-      ['Hall of rallies', () => this.scene.start('LeaderboardScene')],
-      ['Relic vault', () => this.scene.start('TrophyScene')],
+    const primaryH = metrics.menuButtonHeight;
+    const primaryGap = metrics.menuButtonGap;
+    addDarkButton(this, centerX, lowerTop + primaryH / 2, 'Descend', () => this.startRun('standard'), buttonWidth, primaryH, this.busy);
+    addDarkButton(this, centerX, lowerTop + primaryH + primaryGap + primaryH / 2, "Today's curse", () => this.startRun('daily'), buttonWidth, primaryH, this.busy);
+
+    const chipY = lowerTop + 2 * primaryH + primaryGap + 10 + metrics.chipH / 2;
+    const chipGap = 8;
+    const chipW = Math.floor((buttonWidth - chipGap * 2) / 3);
+    const chipStart = centerX - buttonWidth / 2 + chipW / 2;
+    const chips = [
+      ['Armory', () => this.turnPage(() => { this.mode = 'shop'; this.selectedItemId = null; this.shopPage = 0; this.ownedOnly = false; })],
+      ['Hall', () => this.scene.start('LeaderboardScene')],
+      ['Vault', () => this.scene.start('TrophyScene')],
     ] as const;
-    destinations.forEach(([label, action], index) => {
-      const buttonY = lowerTop + metrics.menuButtonHeight / 2 + index * (metrics.menuButtonHeight + metrics.menuButtonGap);
-      addDarkButton(this, centerX, buttonY, label, action, buttonWidth, metrics.menuButtonHeight, this.busy);
+    chips.forEach(([label, action], index) => {
+      addDarkButton(this, chipStart + index * (chipW + chipGap), chipY, label, action, chipW, metrics.chipH, this.busy);
     });
-    y = lowerTop + 5 * metrics.menuButtonHeight + 4 * metrics.menuButtonGap + metrics.sectionGap;
+    y = chipY + metrics.chipH / 2 + metrics.sectionGap;
 
     if (act && todayPlan) {
       const cardTop = y;
@@ -672,13 +684,20 @@ export class HomeScene extends Scene {
     if (playerIsGuest()) {
       addUiText(this, 398, 50, 'Sign in to keep your hoard', 'micro', { color: UI.goldSoft }).setOrigin(0.5);
     }
+    this.drawEquippedStrip(profile, 400, 118);
+    addDarkButton(this, 700, 118, this.ownedOnly ? 'Owned' : 'All', () => {
+      this.ownedOnly = !this.ownedOnly;
+      this.shopPage = 0;
+      this.selectedItemId = null;
+      this.render();
+    }, 88, 28, this.busy || this.category === 'upgrade', this.ownedOnly, true);
     const tabCount = SHOP_CATEGORIES.length;
     const tabAreaLeft = 48;
     const tabAreaRight = 752;
     const tabGap = (tabAreaRight - tabAreaLeft) / tabCount;
     const tabW = Math.min(112, Math.floor(tabGap) - 8);
     SHOP_CATEGORIES.forEach(([category, label], index) => {
-      addDarkButton(this, tabAreaLeft + tabGap * (index + 0.5), 88, label, () => this.turnPage(() => {
+      addDarkButton(this, tabAreaLeft + tabGap * (index + 0.5), 152, label, () => this.turnPage(() => {
         this.category = category;
         this.selectedItemId = null;
         this.shopPage = 0;
@@ -700,9 +719,9 @@ export class HomeScene extends Scene {
     const listNameX = 592;
     if (selected) {
       const spacing = panelContentSpacing(false);
-      const detailPanelTop = 274 - 304 / 2;
-      addDarkPanel(this, detailPanelX, 274, detailPanelW, 304, 1);
-      const preview = this.drawItemPreview(selected, 170, 262, 152);
+      const detailPanelTop = 300 - 280 / 2;
+      addDarkPanel(this, detailPanelX, 300, detailPanelW, 280, 1);
+      const preview = this.drawItemPreview(selected, 170, 288, 140);
       const detailTextW = detailPanelRight - detailX - spacing.insetX;
       const textTop = detailPanelTop + spacing.insetY;
       const nameText = addUiText(this, detailX, textTop, selected.name, 'title', { color: UI.cream, maxWidth: detailTextW }).setOrigin(0, 0).setDepth(3);
@@ -714,14 +733,14 @@ export class HomeScene extends Scene {
         // Equipped items already show a list badge + disabled "Wielding" button — skip duplicate status chrome.
         addUiText(this, detailX, statusY, selected.status, 'caption', { color: UI.goldSoft, maxWidth: detailTextW, lineSpacing: 4 }).setOrigin(0, 0).setDepth(3);
       }
-      const buttonY = Math.max(376, statusY + spacing.blockGap + 22);
+      const buttonY = Math.max(400, statusY + spacing.blockGap + 22);
       addDarkButton(this, 404, buttonY, this.busy ? 'Inscribing...' : selected.actionLabel, () => this.performItemAction(selected), 184, 40, selected.actionDisabled || this.busy);
       if (preview && !reducedMotion()) this.tweens.add({ targets: preview, y: preview.y - 6, yoyo: true, repeat: -1, duration: 820, ease: 'Sine.InOut' });
     }
     pageItems.forEach((item, index) => {
-      const rowY = 160 + index * 44;
-      addDarkItemSlot(this, listSlotCenterX, rowY, listSlotW, 36, () => { this.selectedItemId = item.id; this.render(); }, item.id === selected?.id);
-      this.drawItemPreview(item, 566, rowY, 32);
+      const rowY = 188 + index * 40;
+      addDarkItemSlot(this, listSlotCenterX, rowY, listSlotW, 34, () => { this.selectedItemId = item.id; this.render(); }, item.id === selected?.id);
+      this.drawItemPreview(item, 566, rowY, 30);
       const badge = this.shopItemBadge(item);
       const badgeText = badge
         ? addUiText(this, listSlotRight - 12, rowY, badge.label, 'micro', { color: badge.color, fontStyle: 'bold' }).setOrigin(1, 0.5).setDepth(4)
@@ -734,9 +753,9 @@ export class HomeScene extends Scene {
       ).setOrigin(0, 0.5).setDepth(4);
     });
     if (pageCount > 1) {
-      addDarkButton(this, 576, 422, 'Prev', () => this.turnPage(() => { this.shopPage = Math.max(0, this.shopPage - 1); this.selectedItemId = null; }), 88, 34, this.shopPage === 0 || this.busy);
-      addUiText(this, 644, 422, `${this.shopPage + 1}/${pageCount}`, 'caption', { color: UI.muted }).setOrigin(0.5);
-      addDarkButton(this, 712, 422, 'Next', () => this.turnPage(() => { this.shopPage = Math.min(pageCount - 1, this.shopPage + 1); this.selectedItemId = null; }), 88, 34, this.shopPage >= pageCount - 1 || this.busy);
+      addDarkButton(this, 576, 430, 'Prev', () => this.turnPage(() => { this.shopPage = Math.max(0, this.shopPage - 1); this.selectedItemId = null; }), 88, 34, this.shopPage === 0 || this.busy);
+      addUiText(this, 644, 430, `${this.shopPage + 1}/${pageCount}`, 'caption', { color: UI.muted }).setOrigin(0.5);
+      addDarkButton(this, 712, 430, 'Next', () => this.turnPage(() => { this.shopPage = Math.min(pageCount - 1, this.shopPage + 1); this.selectedItemId = null; }), 88, 34, this.shopPage >= pageCount - 1 || this.busy);
     }
     addDarkButton(this, 136, 432, 'Back', () => this.turnPage(() => { this.mode = 'menu'; }), 100, 34, this.busy);
   }
@@ -749,7 +768,14 @@ export class HomeScene extends Scene {
     if (playerIsGuest()) {
       addUiText(this, centerX, y(0.075), 'Sign in to keep your hoard', 'micro', { color: UI.goldSoft }).setOrigin(0.5);
     }
-    const tabY = y(0.095);
+    this.drawEquippedStrip(profile, centerX, y(0.11));
+    addDarkButton(this, centerX, y(0.155), this.ownedOnly ? 'Owned only' : 'Show all', () => {
+      this.ownedOnly = !this.ownedOnly;
+      this.shopPage = 0;
+      this.selectedItemId = null;
+      this.render();
+    }, Math.min(160, width * 0.4), 30, this.busy || this.category === 'upgrade', this.ownedOnly, true);
+    const tabY = y(0.2);
     const tabGap = (width - 52) / SHOP_CATEGORIES.length;
     const tabStart = centerX - ((SHOP_CATEGORIES.length - 1) * tabGap) / 2;
     SHOP_CATEGORIES.forEach(([category, label], index) => addDarkButton(this, tabStart + index * tabGap, tabY, label, () => this.turnPage(() => {
@@ -834,6 +860,12 @@ export class HomeScene extends Scene {
   }
 
   private shopItems(profile: PlayerProfile): ShopDisplayItem[] {
+    const items = this.allShopItems(profile);
+    if (!this.ownedOnly || this.category === 'upgrade') return items;
+    return items.filter((item) => item.owned);
+  }
+
+  private allShopItems(profile: PlayerProfile): ShopDisplayItem[] {
     if (this.category === 'paddle') return [
       ...Object.values(PADDLE_SKINS).map((item) => {
       const owned = profile.ownedPaddles.includes(item.id);
@@ -882,6 +914,34 @@ export class HomeScene extends Scene {
         actionLabel: maxed ? 'Fully inscribed' : `Inscribe ${price}`,
         actionDisabled: maxed || profile.coins < price,
       };
+    });
+  }
+
+  private drawEquippedStrip(profile: PlayerProfile, centerX: number, y: number) {
+    const paddle = PADDLE_SKINS[profile.equippedPaddle] ?? resolvePaddleSkin(profile.equippedPaddle);
+    const ball = BALL_SKINS[profile.equippedBall] ?? resolveBallSkin(profile.equippedBall);
+    const court = COURT_SKINS[profile.equippedCourt] ?? resolveCourtSkin(profile.equippedCourt);
+    const familiar = FAMILIARS[profile.equippedFamiliar] ?? FAMILIARS.mossbit!;
+    const size = 34;
+    const gap = 12;
+    const frames: Array<{ frame: string; courtId?: string }> = [
+      { frame: `${(paddle ?? { assetKey: 'paddle.classic' }).assetKey}.idle` },
+      { frame: (ball ?? { assetKey: 'ball.classic' }).assetKey },
+      { frame: court ? court.assetKey : 'court.midnight', courtId: profile.equippedCourt },
+      { frame: `${familiar.previewAssetKey}.idle` },
+    ];
+    const totalW = frames.length * size + (frames.length - 1) * gap;
+    addUiText(this, centerX - totalW / 2 - 10, y, 'Wearing', 'micro', { color: UI.muted }).setOrigin(1, 0.5).setDepth(3);
+    frames.forEach((slot, index) => {
+      const x = centerX - totalW / 2 + size / 2 + index * (size + gap);
+      if (slot.courtId) {
+        const skin = COURT_SKINS[slot.courtId] ?? resolveCourtSkin(slot.courtId);
+        if (skin) {
+          addCourtPreview(this, skin, x, y, size, 3);
+          return;
+        }
+      }
+      addAtlasImage(this, x, y, slot.frame, size, 3, undefined, { knockout: true });
     });
   }
 

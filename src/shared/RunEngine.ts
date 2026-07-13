@@ -875,7 +875,9 @@ export class RunEngine {
           ? threats.reduce((best, candidate) => (candidate.x > best.x ? candidate : best))
           : this.balls[0];
         if (ball) {
-          this.tryPushBall({ x: ball.x, y: ball.y, vx: -Math.abs(ball.vx), vy: -ball.vy, r: 6, owner: ball.owner });
+          const split: Ball = { x: ball.x, y: ball.y, vx: -Math.abs(ball.vx), vy: -ball.vy, r: 6 };
+          if (ball.owner) split.owner = ball.owner;
+          this.tryPushBall(split);
         }
         this.splitterTimer = 6;
       } else if (this.splitterTimer <= 0) {
@@ -1120,7 +1122,9 @@ export class RunEngine {
     if (type === 'grow') this.growTimer = 6;
     if (type === 'multiball' && this.balls[0] && this.canSpawnBall()) {
       const ball = this.balls[0];
-      this.tryPushBall({ x: ball.x, y: ball.y, vx: -ball.vx, vy: ball.vy * 0.8, r: 6, owner: ball.owner });
+      const split: Ball = { x: ball.x, y: ball.y, vx: -ball.vx, vy: ball.vy * 0.8, r: 6 };
+      if (ball.owner) split.owner = ball.owner;
+      this.tryPushBall(split);
       this.multiballUses += 1;
     }
     if (type === 'slowmo') this.slowmoTimer = 4;
@@ -1205,7 +1209,9 @@ export class RunEngine {
     }
     if (roll === 1 && this.balls[0] && this.canSpawnBall()) {
       const ball = this.balls[0];
-      this.tryPushBall({ x: ball.x, y: ball.y, vx: ball.vx, vy: -ball.vy, r: 6, owner: ball.owner });
+      const split: Ball = { x: ball.x, y: ball.y, vx: ball.vx, vy: -ball.vy, r: 6 };
+      if (ball.owner) split.owner = ball.owner;
+      this.tryPushBall(split);
       return { label: 'SPLIT', tone: 'buff' };
     }
     if (roll === 2) {

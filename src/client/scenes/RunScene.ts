@@ -8,7 +8,7 @@ import { drawCourt, drawQuietCourtOverlay } from '../render/assets';
 import { addCourtBackgroundImage } from '../render/courtBackground';
 import { RunHud } from '../render/runHud';
 import { addUiText } from '../render/typography';
-import { PIXEL, reducedMotion, sharpenSceneText } from '../render/theme';
+import { PIXEL, addModernButton, addModernPanel, reducedMotion, sharpenSceneText } from '../render/theme';
 import { gameState } from '../state';
 import type { ClientRunRuntime } from '../runRuntime';
 import type { CritterCollection, RunSnapshot } from '../../shared/RunEngine';
@@ -21,6 +21,7 @@ import { OrbEffectManager } from '../fx/orbEffects';
 import { loopAtlasFrame, resolveAtlasFrame } from '../render/atlasFrame';
 import { FAMILIAR_ABILITY_FEEDBACK, type FamiliarAbilityId } from '../../shared/familiarAbilities';
 import { weaponKindForPaddleId, type WeaponKind } from '../../shared/weaponKinds';
+import { CONTROLS_COACH_LINES, hasSeenControlsCoach, markControlsCoachSeen } from '../controlsCoach';
 
 const ENEMY_PET_KEY = 'familiar.cindlet';
 const FAMILIAR_SPRITE_LIFT = 22;
@@ -66,6 +67,8 @@ export class RunScene extends Scene {
   private courtPlayHeight = GAME_HEIGHT;
   private lastAnnouncedAct = -1;
   private actBanner?: Phaser.GameObjects.Container;
+  private coachBlocking = false;
+  private coachOverlay: Phaser.GameObjects.Container | undefined;
 
   constructor() {
     super('RunScene');
@@ -158,13 +161,13 @@ export class RunScene extends Scene {
 
     this.input.mouse?.disableContextMenu();
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
-      if (this.sceneTransitioning) return;
+      if (this.sceneTransitioning || this.coachBlocking) return;
       if (pointer.y < this.courtTop || pointer.y >= this.courtPlayHeight) return;
       if (pointer.x >= this.controlLeft) return;
       if (!pointer.wasTouch || pointer.isDown) this.runtime.setPaddleTarget((pointer.y - this.courtTop) / this.courtScale);
     });
     this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
-      if (this.sceneTransitioning) return;
+      if (this.sceneTransitioning || this.coachBlocking) return;
       if (pointer.y < this.courtTop || pointer.y >= this.courtPlayHeight) return;
       if (pointer.wasTouch || pointer.x >= this.controlLeft) return;
       if (pointer.button === 0) this.activateFamiliar();
@@ -186,6 +189,7 @@ export class RunScene extends Scene {
     sharpenSceneText(this);
     const openingAct = this.runtime.engine.currentAct;
     if (openingAct) this.showActBrief(openingAct, this.runtime.engine.snapshot().actIndex);
+    if (!hasSeenControlsCoach()) this.showControlsCoach();
     this.events.once('shutdown', () => {
       this.orbEffects.destroy();
       this.ballTrails.destroy();
@@ -194,8 +198,45 @@ export class RunScene extends Scene {
     });
   }
 
+  private showControlsCoach() {
+    this.coachBlocking = true;
+    const v = view(this);
+    const wrap = Math.min(420, v.width - 48);
+    const panelW = wrap + 48;
+    const panelH = 250;
+    const cx = GAME_CENTER_X;
+    const cy = Math.min(this.courtPlayHeight / 2, GAME_HEIGHT / 2);
+    const dim = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x05080a, 0.72).setDepth(40).setInteractive();
+    addModernPanel(this, cx, cy, panelW, panelH, 41);
+    addUiText(this, cx, cy - panelH / 2 + 36, 'HOW THE PIT WORKS', 'heading', {
+      color: PIXEL.gold,
+      align: 'center',
+    }).setOrigin(0.5).setDepth(42);
+    let y = cy - panelH / 2 + 72;
+    for (const line of CONTROLS_COACH_LINES) {
+      const text = addUiText(this, cx, y, line, 'caption', {
+        color: PIXEL.cream,
+        align: 'center',
+        wordWrap: { width: wrap },
+      }).setOrigin(0.5, 0).setDepth(42);
+      y += text.height + 10;
+    }
+    addModernButton(this, cx, cy + panelH / 2 - 36, 'GOT IT', () => {
+      markControlsCoachSeen();
+      this.coachBlocking = false;
+      this.coachOverlay?.destroy(true);
+      this.coachOverlay = undefined;
+      dim.destroy();
+    }, false, {
+      width: Math.min(220, wrap),
+      height: 44,
+      touchFriendly: true,
+    });
+    this.coachOverlay = this.add.container(0, 0).setDepth(40);
+  }
+
   override update(_time: number, delta: number) {
-    if (!this.runtime || this.sceneTransitioning) return;
+    if (!this.runtime || this.sceneTransitioning || this.coachBlocking) return;
     if (this.upHeld) this.runtime.movePaddleBy(-650 * delta / 1000);
     if (this.downHeld) this.runtime.movePaddleBy(650 * delta / 1000);
     this.runtime.advance(delta);
